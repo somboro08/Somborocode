@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const itemSchema = z.object({
   description: z.string().trim().min(2).max(240),
-  quantity: z.number().positive().max(100000),
+  quantity: z.number().positive().max(100000).refine((value) => Number.isInteger(value * 100), "La quantité accepte au maximum deux décimales."),
   unitPrice: z.number().int().nonnegative().max(100000000000),
 });
 const createSchema = z.object({
@@ -106,6 +106,7 @@ export const listMyQuotes = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await getSql();
+    await sql`update project_quotes set status = 'expired', updated_at = now() where status = 'sent' and valid_until < current_date`;
     const rows = await sql<{
       id: string; reference: string; title: string; introduction: string | null;
       subtotal: number; status: "sent" | "accepted" | "rejected" | "expired";
@@ -152,6 +153,7 @@ export const listTeamQuotes = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await staffSql(context.userId);
+    await sql`update project_quotes set status = 'expired', updated_at = now() where status = 'sent' and valid_until < current_date`;
     const rows = await sql<{
       id: string; reference: string; title: string; client_name: string;
       subtotal: number; status: "draft" | "sent" | "accepted" | "rejected" | "expired";
