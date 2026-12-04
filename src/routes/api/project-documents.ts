@@ -74,6 +74,7 @@ export const Route = createFileRoute("/api/project-documents")({
         return json({ id, filename });
       } catch (error) {
         const status = (error as { status?: number })?.status;
+        if (status === 401) return json({ error: "Connexion requise." }, 401);
         if (status === 403) return json({ error: "Accès réservé à l'équipe." }, 403);
         console.error("[project-documents] upload failed", error);
         return json({ error: error instanceof Error ? error.message : "Échec de l'envoi du document." }, 500);
