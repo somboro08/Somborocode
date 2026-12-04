@@ -27,7 +27,7 @@ export function newReference() {
   return value;
 }
 
-export async function assertRateLimit(kind: "project" | "appointment") {
+export async function assertRateLimit(kind: "project" | "appointment" | "tracking") {
   const sql = await getSql();
   const key = `${kind}:${clientFingerprint()}`;
   const now = Date.now();
