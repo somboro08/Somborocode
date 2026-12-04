@@ -23,7 +23,7 @@ Ne jamais mettre ces valeurs dans le code client ni les committer.
 
 ## Worker planifié
 
-Vercel appelle GET /api/cron/notification-emails avec Authorization: Bearer <CRON_SECRET>. Le planning est déclaré dans vercel.json. Le worker doit être déployé en Production pour que Vercel l'appelle automatiquement.
+Vercel appelle GET /api/cron/notification-emails avec Authorization: Bearer <CRON_SECRET>. Le planning est déclaré dans vercel.json à 09:00 UTC une fois par jour, valeur compatible avec le plan Hobby. Sur un plan Vercel Pro ou Enterprise, il est possible de passer à */5 * * * * pour accélérer les reprises. Les Cron Jobs Vercel utilisent UTC et le worker doit être déployé en Production pour que Vercel l'appelle automatiquement.
 
 Le worker est également protégé par le secret en dehors de Vercel. Pour vérifier manuellement, appeler l'URL de Production avec le même en-tête Authorization.
 
