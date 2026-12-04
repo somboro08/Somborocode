@@ -94,7 +94,8 @@ export const sendQuote = createServerFn({ method: "POST" })
     const rows = await sql<{ id: string; status: string }>`
       update project_quotes set status = 'sent', sent_at = now(), updated_at = now()
       where id = ${data.quoteId} and status = 'draft'
-        and (valid_until is null or valid_until >= current_date)\n        and exists (select 1 from client_accounts c where c.id = project_quotes.client_id and c.user_id is not null)
+        and (valid_until is null or valid_until >= current_date)
+        and exists (select 1 from client_accounts c where c.id = project_quotes.client_id and c.user_id is not null)
       returning id, status
     `;
     if (!rows[0]) throw new Error("Devis introuvable, déjà transmis ou compte client non associé.");
