@@ -140,7 +140,7 @@ export const listTeamProjects = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await staffSql(context.userId);
-    return sql<{
+    const projects = await sql<{
       id: string;
       reference: string;
       client_name: string;
@@ -154,6 +154,26 @@ export const listTeamProjects = createServerFn({ method: "GET" })
       inner join client_accounts c on c.id = p.client_id
       order by p.updated_at desc
     `;
+    if (projects.length === 0) return [];
+    const ids = projects.map((project) => project.id);
+    const tasks = await sql<{
+      id: string;
+      project_id: string;
+      title: string;
+      description: string | null;
+      status: "todo" | "in_progress" | "done" | "blocked";
+      due_date: string | null;
+      visible_to_client: boolean;
+    }>`
+      select id, project_id, title, description, status, due_date, visible_to_client
+      from project_tasks
+      where project_id = any(${ids}::text[])
+      order by position asc, created_at asc
+    `;
+    return projects.map((project) => ({
+      ...project,
+      tasks: tasks.filter((task) => task.project_id === project.id),
+    }));
   });
 
 export const updateClientProjectStatus = createServerFn({ method: "POST" })
