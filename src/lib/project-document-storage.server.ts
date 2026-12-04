@@ -26,8 +26,10 @@ function encodedPath(path: string) {
 }
 export async function uploadProjectDocument(path: string, bytes: Uint8Array, contentType: string) {
   if (bytes.byteLength < 1 || bytes.byteLength > MAX_DOCUMENT_BYTES) throw new Error("Fichier invalide ou supérieur à 10 Mo.");
+  const body = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(body).set(bytes);
   await storageRequest("object/" + PROJECT_DOCUMENT_BUCKET + "/" + encodedPath(path), {
-    method: "POST", headers: { "Content-Type": contentType, "x-upsert": "false" }, body: bytes,
+    method: "POST", headers: { "Content-Type": contentType, "x-upsert": "false" }, body,
   });
 }
 export async function deleteProjectDocumentObject(path: string) {
