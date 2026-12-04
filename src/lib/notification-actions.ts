@@ -40,14 +40,14 @@ export async function notifyUser(input: {
           ${input.type}, ${input.title.slice(0, 160)}, ${input.body.slice(0, 500)}, ${href},
           ${input.entityType ?? null}, ${input.entityId ?? null}
         from "user" u
-        where u.id = ${input.recipientUserId} and u."emailVerified" = true
+        where u.id = ${input.recipientUserId}
         returning id, recipient_user_id, title, body, href
       )
       insert into notification_email_outbox
         (id, notification_id, recipient_email, subject, body, href)
       select ${globalThis.crypto.randomUUID()}, n.id, u.email, n.title, n.body, n.href
       from created_notification n
-      inner join "user" u on u.id = n.recipient_user_id
+      inner join "user" u on u.id = n.recipient_user_id and u."emailVerified" = true
       returning id as outbox_id
     `;
     if (queued[0]) {
