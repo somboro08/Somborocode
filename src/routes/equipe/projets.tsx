@@ -2,11 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   createClientProject,
+  createProjectTask,
   listClientAccounts,
   listTeamProjects,
   publishProjectUpdate,
   saveClientAccount,
   updateClientProjectStatus,
+  updateProjectTask,
 } from "@/lib/team-project-actions";
 
 type TeamProject = {
@@ -16,6 +18,7 @@ type TeamProject = {
   title: string;
   status: string;
   updated_at: string;
+  tasks: Array<{ id: string; title: string; description: string | null; status: "todo" | "in_progress" | "done" | "blocked"; due_date: string | null; visible_to_client: boolean }>;
 };
 
 type Client = {
@@ -35,6 +38,7 @@ function TeamProjectsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<TeamProject[]>([]);
   const [updateDrafts, setUpdateDrafts] = useState<Record<string, { title: string; body: string }>>({});
+  const [taskDrafts, setTaskDrafts] = useState<Record<string, { title: string; description: string; dueDate: string; visible: boolean }>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +104,31 @@ function TeamProjectsPage() {
       setNotice(`Projet ${result.reference} créé.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Création du projet impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function onCreateTask(projectId: string) {
+    const draft = taskDrafts[projectId];
+    if (!draft?.title.trim()) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      await createProjectTask({ data: { projectId, title: draft.title, description: draft.description || undefined, dueDate: draft.dueDate || undefined, visibleToClient: draft.visible } });
+      setTaskDrafts((current) => ({ ...current, [projectId]: { title: "", description: "", dueDate: "", visible: true } }));
+      await reload();
+      setNotice("Étape ajoutée au projet.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Création de l'étape impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function onTaskChange(taskId: string, status: "todo" | "in_progress" | "done" | "blocked", visibleToClient: boolean) {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      await updateProjectTask({ data: { taskId, status, visibleToClient } });
+      await reload();
+      setNotice("Étape mise à jour.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Mise à jour de l'étape impossible.");
     } finally { setBusy(false); }
   }
 
@@ -197,6 +226,37 @@ function TeamProjectsPage() {
                   <option value="completed">Terminé</option>
                   <option value="cancelled">Interrompu</option>
                 </select>
+              </div>
+              <div className="mt-5 border-t border-paper/10 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium">Étapes et tâches du projet</p>
+                  <span className="text-xs text-mist">{project.tasks.length} étape(s)</span>
+                </div>
+                {project.tasks.length ? <div className="mt-3 grid gap-2">
+                  {project.tasks.map((task) => (
+                    <div key={task.id} className="grid gap-2 rounded-lg bg-paper/5 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                      <div><p className="text-sm">{task.title}</p>{task.description ? <p className="mt-1 text-xs text-mist">{task.description}</p> : null}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select aria-label={`État de ${task.title}`} className="h-9 rounded-lg border border-paper/15 bg-ink px-2 text-xs" value={task.status} disabled={busy}
+                          onChange={(e) => void onTaskChange(task.id, e.target.value as "todo" | "in_progress" | "done" | "blocked", task.visible_to_client)}>
+                          <option value="todo">À faire</option><option value="in_progress">En cours</option><option value="done">Terminée</option><option value="blocked">Bloquée</option>
+                        </select>
+                        <label className="flex items-center gap-1 text-xs text-mist"><input type="checkbox" checked={task.visible_to_client} disabled={busy} onChange={(e) => void onTaskChange(task.id, task.status, e.target.checked)}/> Visible client</label>
+                      </div>
+                    </div>
+                  ))}
+                </div> : <p className="mt-2 text-xs text-mist">Aucune étape définie.</p>}
+                <div className="mt-4 grid gap-2 rounded-lg border border-paper/10 p-3">
+                  <p className="text-xs font-medium text-mist">Ajouter une étape</p>
+                  <input className={field} placeholder="Ex. Maquette validée" maxLength={180} value={taskDrafts[project.id]?.title ?? ""}
+                    onChange={(e) => setTaskDrafts((current) => ({ ...current, [project.id]: { title: e.target.value, description: current[project.id]?.description ?? "", dueDate: current[project.id]?.dueDate ?? "", visible: current[project.id]?.visible ?? true } }))}/>
+                  <input className={field} placeholder="Description facultative" maxLength={2000} value={taskDrafts[project.id]?.description ?? ""}
+                    onChange={(e) => setTaskDrafts((current) => ({ ...current, [project.id]: { title: current[project.id]?.title ?? "", description: e.target.value, dueDate: current[project.id]?.dueDate ?? "", visible: current[project.id]?.visible ?? true } }))}/>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-xs text-mist"><input type="checkbox" checked={taskDrafts[project.id]?.visible ?? true} onChange={(e) => setTaskDrafts((current) => ({ ...current, [project.id]: { title: current[project.id]?.title ?? "", description: current[project.id]?.description ?? "", dueDate: current[project.id]?.dueDate ?? "", visible: e.target.checked } }))}/> Visible dans l'espace client</label>
+                    <button type="button" disabled={busy || !taskDrafts[project.id]?.title.trim()} onClick={() => void onCreateTask(project.id)} className="h-9 rounded-full border border-lime/40 px-4 text-xs text-lime disabled:opacity-40">Ajouter l'étape</button>
+                  </div>
+                </div>
               </div>
               <div className="mt-5 grid gap-3 border-t border-paper/10 pt-4">
                 <p className="text-sm font-medium">Publier une actualité client</p>
