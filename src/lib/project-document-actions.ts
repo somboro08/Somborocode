@@ -71,11 +71,29 @@ export const setProjectDocumentVisibility = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await staff(context.userId);
     const sql = await getSql();
+    const before = await sql<{ id: string; original_name: string; visibility: string; project_id: string }>`
+      select id, original_name, visibility, project_id
+      from project_documents where id = ${data.documentId} and deleted_at is null limit 1
+    `;
+    if (!before[0]) throw new Error("Document introuvable.");
     const rows = await sql<{ id: string }>`
       update project_documents set visibility = ${data.visibility}
       where id = ${data.documentId} and deleted_at is null returning id
     `;
     if (!rows[0]) throw new Error("Document introuvable.");
+    if (data.visibility === "client" && before[0].visibility !== "client") {
+      const recipients = await sql<{ user_id: string | null }>`
+        select c.user_id from projects p inner join client_accounts c on c.id = p.client_id
+        where p.id = ${before[0].project_id} limit 1
+      `;
+      const notifications = await import("@/lib/notification-actions");
+      await notifications.notifyUser({
+        recipientUserId: recipients[0]?.user_id, actorUserId: context.userId,
+        type: "document_shared", title: "Un document a été partagé avec vous",
+        body: `Le document « ${before[0].original_name} » est maintenant disponible dans votre espace client.`,
+        href: "/espace-client", entityType: "document", entityId: before[0].id,
+      });
+    }
     return { ok: true as const };
   });
 
