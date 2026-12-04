@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { BrandMark } from "@/components/brand/logo";
 import { StaffUser } from "@/components/equipe/staff-user";
+import { NotificationCenter } from "@/components/notification-center";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { PAGE_META } from "@/lib/site";
@@ -44,6 +45,7 @@ function EquipeLayout() {
               <Link to="/equipe/devis" className="text-sm text-mist hover:text-paper">Devis</Link>
               <Link to="/" className="text-sm text-mist hover:text-paper">Voir le site</Link>
             </nav>
+            <NotificationCenter />
             <StaffUser />
           </div>
         </div>
