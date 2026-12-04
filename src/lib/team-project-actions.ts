@@ -12,7 +12,7 @@ const projectInput = z.object({
   clientId: z.string().min(1).max(64),
   title: z.string().trim().min(3).max(180),
   summary: z.string().trim().min(10).max(4000),
-  targetDate: z.string().date().optional(),
+  targetDate: z.iso.date().optional(),
 });
 
 const updateInput = z.object({
