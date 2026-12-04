@@ -96,9 +96,19 @@ export const sendQuote = createServerFn({ method: "POST" })
       where id = ${data.quoteId} and status = 'draft'
         and (valid_until is null or valid_until >= current_date)
         and exists (select 1 from client_accounts c where c.id = project_quotes.client_id and c.user_id is not null)
-      returning id, status
+      returning id, client_id, title, reference
     `;
     if (!rows[0]) throw new Error("Devis introuvable, déjà transmis ou compte client non associé.");
+    const recipients = await sql<{ user_id: string | null }>`
+      select user_id from client_accounts where id = ${rows[0].client_id} limit 1
+    `;
+    const notifications = await import("@/lib/notification-actions");
+    await notifications.notifyUser({
+      recipientUserId: recipients[0]?.user_id, actorUserId: context.userId,
+      type: "quote_sent", title: "Nouveau devis disponible",
+      body: `Le devis ${rows[0].reference} — ${rows[0].title} est disponible dans votre espace client.`,
+      href: "/espace-client", entityType: "quote", entityId: rows[0].id,
+    });
     return { ok: true as const };
   });
 
@@ -142,9 +152,17 @@ export const respondToQuote = createServerFn({ method: "POST" })
       where q.id = ${data.quoteId} and q.client_id = c.id
         and c.user_id = ${context.userId} and q.status = 'sent'
         and (q.valid_until is null or q.valid_until >= current_date)
-      returning q.id
+      returning q.id, q.created_by, q.title, q.reference
     `;
     if (!rows[0]) throw new Error("Ce devis n'est plus disponible pour une réponse.");
+    const notifications = await import("@/lib/notification-actions");
+    await notifications.notifyUser({
+      recipientUserId: rows[0].created_by, actorUserId: context.userId,
+      type: "quote_response",
+      title: data.decision === "accepted" ? "Devis accepté" : "Devis refusé",
+      body: `Le client a ${data.decision === "accepted" ? "accepté" : "refusé"} le devis ${rows[0].reference} — ${rows[0].title}.`,
+      href: "/equipe/devis", entityType: "quote", entityId: rows[0].id,
+    });
     return { ok: true as const };
   });
 
