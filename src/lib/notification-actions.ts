@@ -32,14 +32,31 @@ export async function notifyUser(input: {
   const href = input.href?.startsWith("/") && !input.href.startsWith("//") ? input.href : null;
   try {
     const sql = await getSql();
-    await sql`
-      insert into user_notifications
-        (id, recipient_user_id, actor_user_id, type, title, body, href, entity_type, entity_id)
-      select ${globalThis.crypto.randomUUID()}, ${input.recipientUserId}, ${input.actorUserId ?? null},
-        ${input.type}, ${input.title.slice(0, 160)}, ${input.body.slice(0, 500)}, ${href},
-        ${input.entityType ?? null}, ${input.entityId ?? null}
-      where exists (select 1 from "user" where id = ${input.recipientUserId})
+    const queued = await sql<{ outbox_id: string }>`
+      with created_notification as (
+        insert into user_notifications
+          (id, recipient_user_id, actor_user_id, type, title, body, href, entity_type, entity_id)
+        select ${globalThis.crypto.randomUUID()}, u.id, ${input.actorUserId ?? null},
+          ${input.type}, ${input.title.slice(0, 160)}, ${input.body.slice(0, 500)}, ${href},
+          ${input.entityType ?? null}, ${input.entityId ?? null}
+        from "user" u
+        where u.id = ${input.recipientUserId} and u."emailVerified" = true
+        returning id, recipient_user_id, title, body, href
+      )
+      insert into notification_email_outbox
+        (id, notification_id, recipient_email, subject, body, href)
+      select ${globalThis.crypto.randomUUID()}, n.id, u.email, n.title, n.body, n.href
+      from created_notification n
+      inner join "user" u on u.id = n.recipient_user_id
+      returning id as outbox_id
     `;
+    if (queued[0]) {
+      const { env } = await import("@/lib/env.server");
+      if (env("RESEND_API_KEY") && env("EMAIL_FROM")) {
+        const email = await import("@/lib/notification-email.server");
+        await email.deliverNotificationEmail(queued[0].outbox_id);
+      }
+    }
   } catch (error) {
     console.error("[notifications] Could not create notification:", error);
   }
@@ -48,7 +65,7 @@ export async function notifyUser(input: {
 export async function notifyStaff(input: Omit<Parameters<typeof notifyUser>[0], "recipientUserId">) {
   try {
     const sql = await getSql();
-    const recipients = await sql<{ user_id: string }>`select user_id from staff_members`;
+    const recipients = await sql<{ user_id: string }>`select user_id from staff_members where user_id <> ${input.actorUserId ?? ""}`;
     await Promise.all(recipients.map(({ user_id }) => notifyUser({ ...input, recipientUserId: user_id })));
   } catch (error) {
     console.error("[notifications] Could not notify staff:", error);
