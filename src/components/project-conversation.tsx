@@ -65,7 +65,7 @@ export function ProjectConversation({ projectId, mode }: Props) {
       {messages?.length ? (
         <ol className="mt-3 grid max-h-80 gap-3 overflow-y-auto">
           {messages.map((message) => {
-            const mine = mode === message.senderRole;
+            const mine = (mode === "client" && message.senderRole === "client") || (mode === "team" && message.senderRole === "staff");
             return (
               <li key={message.id} className={`max-w-[92%] rounded-xl p-3 ${mine ? "ml-auto bg-lime/10" : "bg-paper/5"}`}>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
