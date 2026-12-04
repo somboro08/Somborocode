@@ -31,6 +31,8 @@ export const Route = createFileRoute("/api/project-documents")({
   server: { handlers: {
     POST: async ({ request }) => {
       try {
+        const contentLength = Number(request.headers.get("content-length") ?? 0);
+        if (contentLength > MAX_BYTES + 64 * 1024) return json({ error: "La requête dépasse la taille autorisée." }, 413);
         const site = request.headers.get("sec-fetch-site");
         if (site && !["same-origin", "none"].includes(site)) return json({ error: "Requête refusée." }, 403);
         const userId = await requireUserId(request.headers.get("authorization")?.replace(/^Bearer\\s+/i, ""));
@@ -41,7 +43,10 @@ export const Route = createFileRoute("/api/project-documents")({
         if (!projectId || !(file instanceof File)) return json({ error: "Projet ou fichier manquant." }, 400);
         if (file.size < 1 || file.size > MAX_BYTES) return json({ error: "Le fichier doit peser au maximum 10 Mo." }, 413);
         const extension = TYPES.get(file.type);
-        if (!extension || !file.name.toLowerCase().endsWith(extension)) return json({ error: "Format refusé. Utilisez PDF, JPEG, PNG, DOCX ou XLSX." }, 415);
+        const extensionMatches = extension === ".jpg"
+          ? /\\.jpe?g$/i.test(file.name)
+          : Boolean(extension && file.name.toLowerCase().endsWith(extension));
+        if (!extension || !extensionMatches) return json({ error: "Format refusé. Utilisez PDF, JPEG, PNG, DOCX ou XLSX." }, 415);
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (!validSignature(bytes, file.type)) return json({ error: "Le contenu ne correspond pas au format déclaré." }, 415);
         const sql = await getSql();
