@@ -84,6 +84,12 @@ export const sendClientProjectMessage = createServerFn({ method: "POST" })
       values (${id}, ${data.projectId}, ${context.userId}, 'client', ${data.body})
     `;
     await sql`update projects set updated_at = now() where id = ${data.projectId}`;
+    const notifications = await import("@/lib/notification-actions");
+    await notifications.notifyStaff({
+      actorUserId: context.userId, type: "project_message",
+      title: "Nouveau message client", body: "Un client a envoyé un message sur un projet.",
+      href: "/equipe/projets", entityType: "project", entityId: data.projectId,
+    });
     return { id };
   });
 
@@ -113,5 +119,16 @@ export const sendTeamProjectMessage = createServerFn({ method: "POST" })
       values (${id}, ${data.projectId}, ${context.userId}, 'staff', ${data.body})
     `;
     await sql`update projects set updated_at = now() where id = ${data.projectId}`;
+    const recipients = await sql<{ user_id: string | null; title: string }>`
+      select c.user_id, p.title from projects p
+      inner join client_accounts c on c.id = p.client_id where p.id = ${data.projectId} limit 1
+    `;
+    const notifications = await import("@/lib/notification-actions");
+    await notifications.notifyUser({
+      recipientUserId: recipients[0]?.user_id, actorUserId: context.userId,
+      type: "project_message", title: "Nouveau message de l'équipe",
+      body: `L'équipe a répondu dans la conversation du projet « ${recipients[0]?.title ?? "votre projet"} ».`,
+      href: "/espace-client", entityType: "project", entityId: data.projectId,
+    });
     return { id };
   });
