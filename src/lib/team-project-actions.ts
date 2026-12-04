@@ -1,0 +1,137 @@
+import { createServerFn } from "@tanstack/react-start";
+import { authMiddleware } from "@/lib/auth/middleware";
+import { z } from "zod";
+
+const clientInput = z.object({
+  displayName: z.string().trim().min(1).max(160),
+  email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
+  organization: z.string().trim().max(160).optional(),
+});
+
+const projectInput = z.object({
+  clientId: z.string().min(1).max(64),
+  title: z.string().trim().min(3).max(180),
+  summary: z.string().trim().min(10).max(4000),
+  targetDate: z.string().date().optional(),
+});
+
+const updateInput = z.object({
+  projectId: z.string().min(1).max(64),
+  title: z.string().trim().min(3).max(180),
+  body: z.string().trim().min(3).max(4000),
+  visibility: z.enum(["client", "internal"]).default("client"),
+});
+
+async function staffSql(userId: string) {
+  const { requireStaff } = await import("@/lib/auth/require-staff.server");
+  await requireStaff(userId);
+  const { getSql } = await import("@/lib/db");
+  return getSql();
+}
+
+function newId() {
+  return globalThis.crypto.randomUUID();
+}
+
+function newReference(prefix: string) {
+  const date = new Date();
+  const stamp = date.toISOString().slice(2, 10).replaceAll("-", "");
+  const suffix = globalThis.crypto.randomUUID().slice(0, 6).toUpperCase();
+  return `${prefix}-${stamp}-${suffix}`;
+}
+
+/** List client records for the authorized internal team only. */
+export const listClientAccounts = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const sql = await staffSql(context.userId);
+    return sql<{
+      id: string;
+      display_name: string;
+      email: string;
+      organization: string | null;
+      linked: boolean;
+      project_count: number;
+    }>`
+      select c.id, c.display_name, c.email, c.organization,
+             (c.user_id is not null) as linked,
+             count(p.id)::int as project_count
+      from client_accounts c
+      left join projects p on p.client_id = c.id
+      group by c.id
+      order by c.created_at desc
+    `;
+  });
+
+/**
+ * Create/update a customer record. Link only to an existing, verified account
+ * whose Better Auth email exactly matches the supplied customer email.
+ */
+export const saveClientAccount = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(clientInput)
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const users = await sql<{ id: string }>`
+      select id from "user"
+      where lower(email) = ${data.email} and "emailVerified" = true
+      limit 1
+    `;
+    const linkedUserId = users[0]?.id ?? null;
+    const existing = await sql<{ id: string }>`
+      select id from client_accounts where lower(email) = ${data.email} limit 1
+    `;
+    if (existing[0]) {
+      await sql`
+        update client_accounts
+        set display_name = ${data.displayName},
+            organization = ${data.organization ?? null},
+            user_id = coalesce(${linkedUserId}, user_id),
+            updated_at = now()
+        where id = ${existing[0].id}
+      `;
+      return { id: existing[0].id, linked: Boolean(linkedUserId) };
+    }
+    const id = newId();
+    await sql`
+      insert into client_accounts (id, user_id, display_name, email, organization)
+      values (${id}, ${linkedUserId}, ${data.displayName}, ${data.email}, ${data.organization ?? null})
+    `;
+    return { id, linked: Boolean(linkedUserId) };
+  });
+
+export const createClientProject = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(projectInput)
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const clients = await sql<{ id: string }>`
+      select id from client_accounts where id = ${data.clientId} limit 1
+    `;
+    if (!clients[0]) throw new Error("Client introuvable.");
+    const id = newId();
+    const reference = newReference("SC-PROJ");
+    await sql`
+      insert into projects (id, reference, client_id, title, summary, target_date)
+      values (${id}, ${reference}, ${data.clientId}, ${data.title}, ${data.summary}, ${data.targetDate ?? null})
+    `;
+    return { id, reference };
+  });
+
+export const publishProjectUpdate = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(updateInput)
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const projects = await sql<{ id: string }>`
+      select id from projects where id = ${data.projectId} limit 1
+    `;
+    if (!projects[0]) throw new Error("Projet introuvable.");
+    const id = newId();
+    await sql`
+      insert into project_updates (id, project_id, author_user_id, title, body, visibility)
+      values (${id}, ${data.projectId}, ${context.userId}, ${data.title}, ${data.body}, ${data.visibility})
+    `;
+    await sql`update projects set updated_at = now() where id = ${data.projectId}`;
+    return { id };
+  });
