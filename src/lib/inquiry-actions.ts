@@ -98,7 +98,9 @@ export const submitAppointmentInquiry = createServerFn({ method: "POST" })
 
 export const listInquiries = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     const rows = await sql<{
@@ -132,7 +134,9 @@ export const listInquiries = createServerFn({ method: "GET" })
 export const getInquiry = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.string().min(1).max(64) }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     const rows = await sql<{
@@ -226,6 +230,8 @@ export const addInquiryNote = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const guard = await import("@/lib/submit-guard.server");
     const sql = await getSql();
