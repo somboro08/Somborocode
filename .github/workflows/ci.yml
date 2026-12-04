@@ -31,6 +31,8 @@ jobs:
           node-version: 22
           cache: npm
 
+      # npm install currently repairs an out-of-sync lockfile in the runner.
+      # Regenerate and commit package-lock.json locally to restore npm ci.
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
