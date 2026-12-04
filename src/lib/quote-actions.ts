@@ -91,7 +91,7 @@ export const sendQuote = createServerFn({ method: "POST" })
   .validator(z.object({ quoteId: z.string().min(1).max(64) }))
   .handler(async ({ data, context }) => {
     const sql = await staffSql(context.userId);
-    const rows = await sql<{ id: string; status: string }>`
+    const rows = await sql<{ id: string; client_id: string; title: string; reference: string }>`
       update project_quotes set status = 'sent', sent_at = now(), updated_at = now()
       where id = ${data.quoteId} and status = 'draft'
         and (valid_until is null or valid_until >= current_date)
@@ -145,7 +145,7 @@ export const respondToQuote = createServerFn({ method: "POST" })
   .middleware([authMiddleware]).validator(responseSchema)
   .handler(async ({ data, context }) => {
     const sql = await getSql();
-    const rows = await sql<{ id: string }>`
+    const rows = await sql<{ id: string; created_by: string; title: string; reference: string }>`
       update project_quotes q
       set status = ${data.decision}, responded_at = now(), response_note = ${data.note ?? null}, updated_at = now()
       from client_accounts c
