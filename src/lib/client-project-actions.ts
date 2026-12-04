@@ -16,6 +16,13 @@ export type ClientProject = {
     body: string;
     createdAt: string;
   }>;
+  tasks: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    status: "todo" | "in_progress" | "done" | "blocked";
+    dueDate: string | null;
+  }>;
 };
 
 /**
@@ -46,7 +53,7 @@ export const listMyProjects = createServerFn({ method: "GET" })
     `;
     if (rows.length === 0) return [] satisfies ClientProject[];
     const ids = rows.map((row) => row.id);
-    const updates = await sql<{
+    const [updates, tasks] = await Promise.all([sql<{
       id: string;
       project_id: string;
       title: string;
@@ -57,7 +64,19 @@ export const listMyProjects = createServerFn({ method: "GET" })
       from project_updates
       where project_id = any(${ids}::text[]) and visibility = 'client'
       order by created_at desc
-    `;
+    `, sql<{
+      id: string;
+      project_id: string;
+      title: string;
+      description: string | null;
+      status: ClientProject["tasks"][number]["status"];
+      due_date: string | null;
+    }>`
+      select id, project_id, title, description, status, due_date
+      from project_tasks
+      where project_id = any(${ids}::text[]) and visible_to_client = true
+      order by position asc, created_at asc
+    `]);
     return rows.map((row) => ({
       id: row.id,
       reference: row.reference,
@@ -75,6 +94,13 @@ export const listMyProjects = createServerFn({ method: "GET" })
           body: update.body,
           createdAt: update.created_at,
         })),
+      tasks: tasks.filter((task) => task.project_id === row.id).map((task) => ({
+        id: task.id,
+        title: task.title,
+        description: task.description,
+        status: task.status,
+        dueDate: task.due_date,
+      })),
     })) satisfies ClientProject[];
   });
 
