@@ -36,8 +36,10 @@ function ClientPortal() {
   const [projects, setProjects] = useState<ClientProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const userId = session?.user?.id;
+
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
     let active = true;
     listMyProjects()
       .then((items) => { if (active) setProjects(items); })
@@ -45,7 +47,7 @@ function ClientPortal() {
         if (active) setError(err instanceof Error ? err.message : "Impossible de charger vos projets.");
       });
     return () => { active = false; };
-  }, [session?.user?.id]);
+  }, [userId]);
 
   return (
     <main className="min-h-dvh bg-ink px-5 py-10 text-paper">
