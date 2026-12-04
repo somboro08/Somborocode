@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { auth } from "@/lib/auth/server";
+import { requireUserId } from "@/lib/auth/verify.server";
 import { requireStaff } from "@/lib/auth/require-staff.server";
 import { getSql } from "@/lib/db";
 import { uploadProjectDocument } from "@/lib/project-document-storage.server";
@@ -33,9 +33,8 @@ export const Route = createFileRoute("/api/project-documents")({
       try {
         const site = request.headers.get("sec-fetch-site");
         if (site && !["same-origin", "none"].includes(site)) return json({ error: "Requête refusée." }, 403);
-        const session = await auth.api.getSession({ headers: request.headers });
-        if (!session?.user?.id) return json({ error: "Connexion requise." }, 401);
-        await requireStaff(session.user.id);
+        const userId = await requireUserId(request.headers.get("authorization")?.replace(/^Bearer\\s+/i, ""));
+        await requireStaff(userId);
         const form = await request.formData();
         const projectId = String(form.get("projectId") ?? "");
         const file = form.get("file");
@@ -57,7 +56,7 @@ export const Route = createFileRoute("/api/project-documents")({
             insert into project_documents
               (id, project_id, uploaded_by, storage_path, original_name, content_type, byte_size, visibility)
             values
-              (${id}, ${projectId}, ${session.user.id}, ${storagePath}, ${filename}, ${file.type}, ${file.size}, 'team')
+              (${id}, ${projectId}, ${userId}, ${storagePath}, ${filename}, ${file.type}, ${file.size}, 'team')
           `;
         } catch (error) {
           await fetch(process.env.SUPABASE_URL?.replace(/\/+$/, "") + "/storage/v1/object/project-documents/" + storagePath.split("/").map(encodeURIComponent).join("/"), {
