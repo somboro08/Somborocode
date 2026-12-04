@@ -43,9 +43,8 @@ function EquipeIndex() {
         <section>
           <h1 className="font-display text-3xl tracking-[-0.03em]">Demandes reçues</h1>
           <p className="mt-2 max-w-xl text-sm text-mist">
-            Cet espace est réservé aux personnes autorisées. Toute personne
-            connectée peut actuellement consulter les demandes : une liste
-            d’accès plus stricte reste à configurer.
+            Cet espace est réservé aux membres explicitement autorisés de l’équipe.
+            La connexion seule ne donne pas accès aux demandes commerciales.
           </p>
           {error ? (
             <p role="alert" className="mt-6 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-sm">
@@ -94,7 +93,7 @@ function EquipeIndex() {
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-mist">
             <li>Confirmer le contrôle du domaine {INTENDED_DOMAIN} (orthographe distincte de la marque).</li>
             <li>Compléter mentions légales, contact et politique de confidentialité.</li>
-            <li>Définir qui peut accéder à cet espace, au-delà d’une simple connexion.</li>
+            <li>Ajouter chaque membre autorisé dans la liste interne staff_members.</li>
             <li>Configurer, si besoin, l’envoi d’e-mails et un calendrier réel.</li>
             <li>Ne pas indexer /equipe, /login ni les données des demandes.</li>
           </ul>
