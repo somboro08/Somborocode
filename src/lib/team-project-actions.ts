@@ -135,3 +135,40 @@ export const publishProjectUpdate = createServerFn({ method: "POST" })
     await sql`update projects set updated_at = now() where id = ${data.projectId}`;
     return { id };
   });
+
+export const listTeamProjects = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const sql = await staffSql(context.userId);
+    return sql<{
+      id: string;
+      reference: string;
+      client_name: string;
+      title: string;
+      status: string;
+      updated_at: string;
+    }>`
+      select p.id, p.reference, c.display_name as client_name,
+             p.title, p.status, p.updated_at
+      from projects p
+      inner join client_accounts c on c.id = p.client_id
+      order by p.updated_at desc
+    `;
+  });
+
+export const updateClientProjectStatus = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({
+    projectId: z.string().min(1).max(64),
+    status: z.enum(["planning", "in_progress", "waiting_client", "review", "completed", "cancelled"]),
+  }))
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const rows = await sql<{ id: string }>`
+      update projects set status = ${data.status}, updated_at = now()
+      where id = ${data.projectId}
+      returning id
+    `;
+    if (!rows[0]) throw new Error("Projet introuvable.");
+    return { ok: true as const };
+  });
