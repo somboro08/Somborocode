@@ -103,6 +103,26 @@ function ClientPortal() {
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-mist">{project.summary}</p>
                 {project.targetDate ? <p className="mt-4 text-xs text-mist">Échéance indicative : {formatDate(project.targetDate)}</p> : null}
                 <div className="mt-6 border-t border-paper/10 pt-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-medium">Étapes du projet</h3>
+                    <span className="text-xs text-mist">{project.tasks.filter((task) => task.status === "done").length}/{project.tasks.length} terminée(s)</span>
+                  </div>
+                  {project.tasks.length ? (
+                    <ul className="mt-3 grid gap-2">
+                      {project.tasks.map((task) => (
+                        <li key={task.id} className="flex items-start gap-3 rounded-lg bg-paper/5 p-3">
+                          <span aria-hidden="true" className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-[10px] ${task.status === "done" ? "border-lime bg-lime text-ink" : "border-paper/25 text-mist"}`}>{task.status === "done" ? "✓" : task.status === "blocked" ? "!" : "·"}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm">{task.title}</p>
+                            {task.description ? <p className="mt-1 text-xs leading-relaxed text-mist">{task.description}</p> : null}
+                            <p className="mt-1 text-xs text-mist">{task.status === "done" ? "Terminée" : task.status === "in_progress" ? "En cours" : task.status === "blocked" ? "En attente" : "À venir"}{task.dueDate ? ` · Échéance : ${formatDate(task.dueDate)}` : ""}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="mt-2 text-sm text-mist">Les étapes de votre projet seront affichées ici dès qu'elles seront définies.</p>}
+                </div>
+                <div className="mt-6 border-t border-paper/10 pt-5">
                   <h3 className="text-sm font-medium">Dernières actualités</h3>
                   {project.updates.length ? (
                     <ul className="mt-3 grid gap-3">
