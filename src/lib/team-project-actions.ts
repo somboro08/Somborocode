@@ -184,12 +184,33 @@ export const updateClientProjectStatus = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const sql = await staffSql(context.userId);
+    const before = await sql<{ status: string; title: string }>`
+      select status, title from projects where id = ${data.projectId} limit 1
+    `;
+    if (!before[0]) throw new Error("Projet introuvable.");
     const rows = await sql<{ id: string }>`
       update projects set status = ${data.status}, updated_at = now()
       where id = ${data.projectId}
       returning id
     `;
     if (!rows[0]) throw new Error("Projet introuvable.");
+    if (before[0].status !== data.status) {
+      const recipients = await sql<{ user_id: string | null }>`
+        select c.user_id from projects p inner join client_accounts c on c.id = p.client_id
+        where p.id = ${data.projectId} limit 1
+      `;
+      const notifications = await import("@/lib/notification-actions");
+      const labels: Record<string, string> = {
+        planning: "Préparation", in_progress: "En cours", waiting_client: "Votre retour est attendu",
+        review: "En vérification", completed: "Terminé", cancelled: "Interrompu",
+      };
+      await notifications.notifyUser({
+        recipientUserId: recipients[0]?.user_id, actorUserId: context.userId,
+        type: "project_status", title: "Le statut de votre projet a changé",
+        body: `« ${before[0].title} » est maintenant : ${labels[data.status] ?? data.status}.`,
+        href: "/espace-client", entityType: "project", entityId: data.projectId,
+      });
+    }
     return { ok: true as const };
   });
 
