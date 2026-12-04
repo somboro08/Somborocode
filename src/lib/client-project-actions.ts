@@ -79,10 +79,3 @@ export const listMyProjects = createServerFn({ method: "GET" })
     })) satisfies ClientProject[];
   });
 
-export const getMyProject = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(z.object({ projectId: z.string().min(1).max(64) }))
-  .handler(async ({ data, context }) => {
-    const projects = await listMyProjects();
-    return projects.find((project) => project.id === data.projectId) ?? null;
-  });
