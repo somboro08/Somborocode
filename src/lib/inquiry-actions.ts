@@ -210,7 +210,9 @@ export const updateInquiryStatus = createServerFn({ method: "POST" })
       status: inquiryStatusSchema,
     }),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     await sql`
@@ -246,7 +248,9 @@ export const addInquiryNote = createServerFn({ method: "POST" })
 export const deleteInquiry = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.string().min(1).max(64) }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     await sql`delete from inquiries where id = ${data.id}`;
