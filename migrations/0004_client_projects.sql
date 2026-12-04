@@ -10,7 +10,7 @@ create table if not exists client_accounts (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists client_accounts_email_idx on client_accounts (lower(email));
+create unique index if not exists client_accounts_email_uidx on client_accounts (lower(email));
 
 create table if not exists projects (
   id text primary key,
