@@ -5,6 +5,7 @@ import { authEnabled, GROK_PROVIDERS, signIn } from "@/lib/auth/client";
 import { authClient } from "@/lib/auth/client";
 import { BrandMark } from "@/components/brand/logo";
 import { ProjectConversation } from "@/components/project-conversation";
+import { ClientQuotes } from "@/components/client-quotes";
 
 export const Route = createFileRoute("/espace-client")({
   head: () => ({
@@ -92,6 +93,7 @@ function ClientPortal() {
             <Link to="/demarrer" className="mt-5 inline-flex text-sm text-lime underline-offset-4 hover:underline">Parler d'un projet</Link>
           </section>
         ) : null}
+        {session?.user ? <ClientQuotes /> : null}
         {projects?.length ? (
           <section className="mt-10 grid gap-5">
             {projects.map((project) => (
