@@ -106,7 +106,7 @@ export const listMyQuotes = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await getSql();
-    await sql`update project_quotes set status = 'expired', updated_at = now() where status = 'sent' and valid_until < current_date`;
+    await sql`update project_quotes q set status = 'expired', updated_at = now() from client_accounts c where q.client_id = c.id and c.user_id = ${context.userId} and q.status = 'sent' and q.valid_until < current_date`;
     const rows = await sql<{
       id: string; reference: string; title: string; introduction: string | null;
       subtotal: number; status: "sent" | "accepted" | "rejected" | "expired";
