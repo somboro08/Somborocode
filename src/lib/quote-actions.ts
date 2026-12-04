@@ -146,21 +146,38 @@ export const respondToQuote = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-/** Team can review all quotes, including drafts, and explicitly transmit them. */
+/** Team can review quotes and their line items, including response notes. */
 export const listTeamQuotes = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await staffSql(context.userId);
-    return sql<{
+    const rows = await sql<{
       id: string; reference: string; title: string; client_name: string;
       subtotal: number; status: "draft" | "sent" | "accepted" | "rejected" | "expired";
-      created_at: string;
+      created_at: string; valid_until: string | null; introduction: string | null;
+      response_note: string | null; responded_at: string | null; project_title: string | null;
+      sent_at: string | null;
     }>`
       select q.id, q.reference, q.title, c.display_name as client_name,
-             q.subtotal, q.status, q.created_at
+             q.subtotal, q.status, q.created_at, q.valid_until, q.introduction,
+             q.response_note, q.responded_at, q.sent_at, p.title as project_title
       from project_quotes q
       inner join client_accounts c on c.id = q.client_id
+      left join projects p on p.id = q.project_id
       order by q.created_at desc
       limit 200
     `;
+    if (!rows.length) return [];
+    const ids = rows.map((row) => row.id);
+    const items = await sql<{
+      id: string; quote_id: string; description: string;
+      quantity: number; unit_price: number; line_total: number;
+    }>`
+      select id, quote_id, description, quantity, unit_price, line_total
+      from project_quote_items where quote_id = any(${ids}::text[]) order by position
+    `;
+    return rows.map((row) => ({
+      ...row,
+      items: items.filter((item) => item.quote_id === row.id),
+    }));
   });
