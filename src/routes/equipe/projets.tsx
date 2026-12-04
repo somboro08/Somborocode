@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProjectConversation } from "@/components/project-conversation";
+import { ProjectDocuments } from "@/components/project-documents";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   createClientProject,
@@ -260,6 +261,7 @@ function TeamProjectsPage() {
                 </div>
               </div>
               <ProjectConversation projectId={project.id} mode="team" />
+              <ProjectDocuments projectId={project.id} mode="team" />
               <div className="mt-5 grid gap-3 border-t border-paper/10 pt-4">
                 <p className="text-sm font-medium">Publier une actualité client</p>
                 <input className={field} placeholder="Titre de l'actualité" maxLength={180}
