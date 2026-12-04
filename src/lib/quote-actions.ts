@@ -54,18 +54,35 @@ export const createQuote = createServerFn({ method: "POST" })
     }));
     const subtotal = normalized.reduce((sum, item) => sum + item.lineTotal, 0);
     if (!Number.isSafeInteger(subtotal)) throw new Error("Le montant total dépasse la limite autorisée.");
+    if (data.validUntil && data.validUntil < new Date().toISOString().slice(0, 10)) {
+      throw new Error("La date de validité ne peut pas être dans le passé.");
+    }
     const quoteId = id();
     const quoteReference = reference();
+    const itemPayload = normalized.map((item, position) => ({
+      description: item.description,
+      quantity: item.quantity,
+      unit_price: item.unitPrice,
+      line_total: item.lineTotal,
+      position,
+      id: id(),
+    }));
+    // One SQL statement makes the quote and all its lines atomic, even without a pool transaction.
     await sql`
-      insert into project_quotes (id, reference, client_id, project_id, title, introduction, subtotal, valid_until, created_by)
-      values (${quoteId}, ${quoteReference}, ${data.clientId}, ${data.projectId ?? null}, ${data.title}, ${data.introduction ?? null}, ${subtotal}, ${data.validUntil ?? null}, ${context.userId})
+      with created_quote as (
+        insert into project_quotes
+          (id, reference, client_id, project_id, title, introduction, subtotal, valid_until, created_by)
+        values
+          (${quoteId}, ${quoteReference}, ${data.clientId}, ${data.projectId ?? null},
+           ${data.title}, ${data.introduction ?? null}, ${subtotal}, ${data.validUntil ?? null}, ${context.userId})
+        returning id
+      )
+      insert into project_quote_items (id, quote_id, description, quantity, unit_price, line_total, position)
+      select item.id, created_quote.id, item.description, item.quantity, item.unit_price, item.line_total, item.position
+      from created_quote
+      cross join jsonb_to_recordset(${JSON.stringify(itemPayload)}::jsonb)
+        as item(id text, description text, quantity numeric, unit_price bigint, line_total bigint, position integer)
     `;
-    for (const [position, item] of normalized.entries()) {
-      await sql`
-        insert into project_quote_items (id, quote_id, description, quantity, unit_price, line_total, position)
-        values (${id()}, ${quoteId}, ${item.description}, ${item.quantity}, ${item.unitPrice}, ${item.lineTotal}, ${position})
-      `;
-    }
     return { id: quoteId, reference: quoteReference, subtotal };
   });
 
@@ -77,7 +94,7 @@ export const sendQuote = createServerFn({ method: "POST" })
     const rows = await sql<{ id: string; status: string }>`
       update project_quotes set status = 'sent', sent_at = now(), updated_at = now()
       where id = ${data.quoteId} and status = 'draft'
-        and exists (select 1 from client_accounts c where c.id = project_quotes.client_id and c.user_id is not null)
+        and (valid_until is null or valid_until >= current_date)\n        and exists (select 1 from client_accounts c where c.id = project_quotes.client_id and c.user_id is not null)
       returning id, status
     `;
     if (!rows[0]) throw new Error("Devis introuvable, déjà transmis ou compte client non associé.");
