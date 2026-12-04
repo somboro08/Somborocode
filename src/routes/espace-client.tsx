@@ -4,6 +4,7 @@ import { listMyProjects, type ClientProject } from "@/lib/client-project-actions
 import { authEnabled, GROK_PROVIDERS, signIn } from "@/lib/auth/client";
 import { authClient } from "@/lib/auth/client";
 import { BrandMark } from "@/components/brand/logo";
+import { ProjectConversation } from "@/components/project-conversation";
 
 export const Route = createFileRoute("/espace-client")({
   head: () => ({
@@ -136,6 +137,7 @@ function ClientPortal() {
                     </ul>
                   ) : <p className="mt-2 text-sm text-mist">Aucune actualité publiée pour le moment.</p>}
                 </div>
+                <ProjectConversation projectId={project.id} mode="client" />
               </article>
             ))}
           </section>
