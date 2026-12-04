@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/project-documents")({
         if (contentLength > MAX_BYTES + 64 * 1024) return json({ error: "La requête dépasse la taille autorisée." }, 413);
         const site = request.headers.get("sec-fetch-site");
         if (site && !["same-origin", "none"].includes(site)) return json({ error: "Requête refusée." }, 403);
-        const userId = await requireUserId(request.headers.get("authorization")?.replace(/^Bearer\\s+/i, ""));
+        const userId = await requireUserId(request.headers.get("authorization")?.replace(/^Bearer\s+/i, ""));
         await requireStaff(userId);
         const form = await request.formData();
         const projectId = String(form.get("projectId") ?? "");
@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api/project-documents")({
         if (file.size < 1 || file.size > MAX_BYTES) return json({ error: "Le fichier doit peser au maximum 10 Mo." }, 413);
         const extension = TYPES.get(file.type);
         const extensionMatches = extension === ".jpg"
-          ? /\\.jpe?g$/i.test(file.name)
+          ? /\.jpe?g$/i.test(file.name)
           : Boolean(extension && file.name.toLowerCase().endsWith(extension));
         if (!extension || !extensionMatches) return json({ error: "Format refusé. Utilisez PDF, JPEG, PNG, DOCX ou XLSX." }, 415);
         const bytes = new Uint8Array(await file.arrayBuffer());
