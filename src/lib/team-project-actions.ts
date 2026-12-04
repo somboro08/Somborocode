@@ -172,3 +172,77 @@ export const updateClientProjectStatus = createServerFn({ method: "POST" })
     if (!rows[0]) throw new Error("Projet introuvable.");
     return { ok: true as const };
   });
+
+
+const taskInput = z.object({
+  projectId: z.string().min(1).max(64),
+  title: z.string().trim().min(3).max(180),
+  description: z.string().trim().max(2000).optional(),
+  dueDate: z.iso.date().optional(),
+  visibleToClient: z.boolean().default(false),
+});
+
+export const createProjectTask = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(taskInput)
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const project = await sql<{ id: string }>`
+      select id from projects where id = ${data.projectId} limit 1
+    `;
+    if (!project[0]) throw new Error("Projet introuvable.");
+    const positionRows = await sql<{ next_position: number }>`
+      select coalesce(max(position), -1) + 1 as next_position
+      from project_tasks where project_id = ${data.projectId}
+    `;
+    const id = newId();
+    await sql`
+      insert into project_tasks
+        (id, project_id, title, description, due_date, visible_to_client, position)
+      values
+        (${id}, ${data.projectId}, ${data.title}, ${data.description ?? null},
+         ${data.dueDate ?? null}, ${data.visibleToClient}, ${positionRows[0]?.next_position ?? 0})
+    `;
+    await sql`update projects set updated_at = now() where id = ${data.projectId}`;
+    return { id };
+  });
+
+export const listTeamProjectTasks = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ projectId: z.string().min(1).max(64) }))
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    return sql<{
+      id: string;
+      title: string;
+      description: string | null;
+      status: "todo" | "in_progress" | "done" | "blocked";
+      due_date: string | null;
+      visible_to_client: boolean;
+    }>`
+      select id, title, description, status, due_date, visible_to_client
+      from project_tasks
+      where project_id = ${data.projectId}
+      order by position asc, created_at asc
+    `;
+  });
+
+export const updateProjectTask = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({
+    taskId: z.string().min(1).max(64),
+    status: z.enum(["todo", "in_progress", "done", "blocked"]),
+    visibleToClient: z.boolean(),
+  }))
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const rows = await sql<{ project_id: string }>`
+      update project_tasks
+      set status = ${data.status}, visible_to_client = ${data.visibleToClient}, updated_at = now()
+      where id = ${data.taskId}
+      returning project_id
+    `;
+    if (!rows[0]) throw new Error("Tâche introuvable.");
+    await sql`update projects set updated_at = now() where id = ${rows[0].project_id}`;
+    return { ok: true as const };
+  });
