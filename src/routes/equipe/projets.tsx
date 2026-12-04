@@ -3,8 +3,20 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   createClientProject,
   listClientAccounts,
+  listTeamProjects,
+  publishProjectUpdate,
   saveClientAccount,
+  updateClientProjectStatus,
 } from "@/lib/team-project-actions";
+
+type TeamProject = {
+  id: string;
+  reference: string;
+  client_name: string;
+  title: string;
+  status: string;
+  updated_at: string;
+};
 
 type Client = {
   id: string;
@@ -21,6 +33,8 @@ export const Route = createFileRoute("/equipe/projets")({
 
 function TeamProjectsPage() {
   const [clients, setClients] = useState<Client[]>([]);
+  const [projects, setProjects] = useState<TeamProject[]>([]);
+  const [updateDrafts, setUpdateDrafts] = useState<Record<string, { title: string; body: string }>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,17 +48,19 @@ function TeamProjectsPage() {
   const [targetDate, setTargetDate] = useState("");
 
   async function reload() {
-    const result = await listClientAccounts();
+    const [result, projectRows] = await Promise.all([listClientAccounts(), listTeamProjects()]);
     setClients(result);
+    setProjects(projectRows);
     if (!clientId && result[0]) setClientId(result[0].id);
   }
 
   useEffect(() => {
     let active = true;
-    listClientAccounts()
-      .then((result) => {
+    Promise.all([listClientAccounts(), listTeamProjects()])
+      .then(([result, projectRows]) => {
         if (!active) return;
         setClients(result);
+        setProjects(projectRows);
         if (result[0]) setClientId(result[0].id);
       })
       .catch((err: unknown) => {
@@ -84,6 +100,31 @@ function TeamProjectsPage() {
       setNotice(`Projet ${result.reference} créé.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Création du projet impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function onProjectStatus(projectId: string, status: string) {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      await updateClientProjectStatus({ data: { projectId, status: status as "planning" | "in_progress" | "waiting_client" | "review" | "completed" | "cancelled" } });
+      await reload();
+      setNotice("Statut du projet mis à jour.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Mise à jour impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function onPublishUpdate(projectId: string) {
+    const draft = updateDrafts[projectId];
+    if (!draft?.title.trim() || !draft.body.trim()) return;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      await publishProjectUpdate({ data: { projectId, title: draft.title, body: draft.body, visibility: "client" } });
+      setUpdateDrafts((current) => ({ ...current, [projectId]: { title: "", body: "" } }));
+      await reload();
+      setNotice("Actualité publiée dans l'espace du client.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Publication impossible.");
     } finally { setBusy(false); }
   }
 
@@ -134,6 +175,45 @@ function TeamProjectsPage() {
           <button disabled={busy || !clientId} className="h-11 rounded-full border border-lime/50 px-5 text-sm font-semibold text-lime disabled:opacity-50">Créer le projet</button>
         </form>
       </div>
+
+      <section className="mt-10">
+        <h2 className="font-display text-xl">Projets suivis</h2>
+        {projects.length === 0 ? <p className="mt-4 text-sm text-mist">Aucun projet pour le moment.</p> : null}
+        <div className="mt-4 grid gap-4">
+          {projects.map((project) => (
+            <article key={project.id} className="rounded-xl border border-paper/10 bg-ink-soft p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono text-xs text-lime">{project.reference}</p>
+                  <h3 className="mt-1 font-display text-lg">{project.title}</h3>
+                  <p className="mt-1 text-xs text-mist">{project.client_name}</p>
+                </div>
+                <select aria-label={`Statut de ${project.title}`} className="h-10 rounded-lg border border-paper/15 bg-ink px-3 text-xs" value={project.status} disabled={busy}
+                  onChange={(event) => void onProjectStatus(project.id, event.target.value)}>
+                  <option value="planning">Préparation</option>
+                  <option value="in_progress">En cours</option>
+                  <option value="waiting_client">En attente client</option>
+                  <option value="review">En vérification</option>
+                  <option value="completed">Terminé</option>
+                  <option value="cancelled">Interrompu</option>
+                </select>
+              </div>
+              <div className="mt-5 grid gap-3 border-t border-paper/10 pt-4">
+                <p className="text-sm font-medium">Publier une actualité client</p>
+                <input className={field} placeholder="Titre de l'actualité" maxLength={180}
+                  value={updateDrafts[project.id]?.title ?? ""}
+                  onChange={(event) => setUpdateDrafts((current) => ({ ...current, [project.id]: { title: event.target.value, body: current[project.id]?.body ?? "" } }))}/>
+                <textarea className="min-h-20 w-full rounded-lg border border-paper/15 bg-ink px-3 py-3 text-sm outline-none focus:border-lime" placeholder="Expliquez l'avancement, les décisions ou les prochaines étapes…" maxLength={4000}
+                  value={updateDrafts[project.id]?.body ?? ""}
+                  onChange={(event) => setUpdateDrafts((current) => ({ ...current, [project.id]: { title: current[project.id]?.title ?? "", body: event.target.value } }))}/>
+                <button type="button" disabled={busy || !updateDrafts[project.id]?.title.trim() || !updateDrafts[project.id]?.body.trim()}
+                  onClick={() => void onPublishUpdate(project.id)}
+                  className="h-10 justify-self-start rounded-full border border-lime/40 px-4 text-xs font-medium text-lime disabled:opacity-40">Publier pour le client</button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <section className="mt-10">
         <h2 className="font-display text-xl">Clients enregistrés</h2>
