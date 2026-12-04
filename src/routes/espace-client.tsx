@@ -7,6 +7,7 @@ import { BrandMark } from "@/components/brand/logo";
 import { ProjectConversation } from "@/components/project-conversation";
 import { ProjectDocuments } from "@/components/project-documents";
 import { ClientQuotes } from "@/components/client-quotes";
+import { NotificationCenter } from "@/components/notification-center";
 
 export const Route = createFileRoute("/espace-client")({
   head: () => ({
@@ -57,7 +58,10 @@ function ClientPortal() {
       <div className="mx-auto w-full max-w-4xl">
         <div className="flex items-center justify-between gap-4">
           <BrandMark />
-          <Link to="/" className="text-sm text-mist hover:text-paper">Retour au site</Link>
+          <div className="flex items-center gap-3">
+            {session?.user ? <NotificationCenter /> : null}
+            <Link to="/" className="text-sm text-mist hover:text-paper">Retour au site</Link>
+          </div>
         </div>
         <header className="mt-12 max-w-2xl">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-lime">Espace client</p>
