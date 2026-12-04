@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { createQuote, sendQuote } from "@/lib/quote-actions";
+import { createQuote, listTeamQuotes, sendQuote } from "@/lib/quote-actions";
 import { listClientAccounts } from "@/lib/team-project-actions";
 
 type Client = { id: string; display_name: string; email: string; linked: boolean };
 type DraftItem = { description: string; quantity: string; unitPrice: string };
+type QuoteRow = Awaited<ReturnType<typeof listTeamQuotes>>[number];
 export const Route = createFileRoute("/equipe/devis")({ component: TeamQuotesPage });
 
 function TeamQuotesPage() {
   const [clients, setClients] = useState<Client[]>([]);
+  const [quotes, setQuotes] = useState<QuoteRow[]>([]);
   const [clientId, setClientId] = useState("");
   const [title, setTitle] = useState("");
   const [introduction, setIntroduction] = useState("");
@@ -17,21 +19,24 @@ function TeamQuotesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  useEffect(() => { let active = true; listClientAccounts().then((rows) => { if (active) { setClients(rows); if (rows[0]) setClientId(rows[0].id); } }).catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Chargement des clients impossible."); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; Promise.all([listClientAccounts(), listTeamQuotes()]).then(([rows, quoteRows]) => { if (active) { setClients(rows); setQuotes(quoteRows); if (rows[0]) setClientId(rows[0].id); } }).catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Chargement des données impossible."); }); return () => { active = false; }; }, []);
   const total = items.reduce((sum, item) => sum + Math.round(Number(item.quantity || 0) * Number(item.unitPrice || 0)), 0);
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(null); setNotice(null);
     try {
       const result = await createQuote({ data: { clientId, title, introduction: introduction || undefined, validUntil: validUntil || undefined, items: items.map((item) => ({ description: item.description, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice) })) } });
-      setNotice(`Brouillon ${result.reference} créé. Vous pouvez le transmettre au client depuis sa fiche.`);
+      setNotice(`Brouillon ${result.reference} créé. Il apparaît dans la liste ci-dessous.`);
+      setQuotes(await listTeamQuotes());
       setTitle(""); setIntroduction(""); setValidUntil(""); setItems([{ description: "", quantity: "1", unitPrice: "" }]);
     } catch (err) { setError(err instanceof Error ? err.message : "Création du devis impossible."); }
     finally { setBusy(false); }
   }
+  async function transmit(quoteId: string) { setBusy(true); setError(null); setNotice(null); try { await sendQuote({ data: { quoteId } }); setQuotes(await listTeamQuotes()); setNotice("Devis transmis à l’espace client."); } catch (err) { setError(err instanceof Error ? err.message : "Transmission du devis impossible."); } finally { setBusy(false); } }
   return <main className="page-wrap-wide py-10">
     <header><p className="font-mono text-xs uppercase tracking-[0.2em] text-lime">Espace équipe</p><h1 className="mt-3 font-display text-3xl">Devis et propositions</h1><p className="mt-3 max-w-2xl text-sm leading-relaxed text-mist">Préparez une proposition commerciale détaillée en FCFA. Les montants sont calculés côté serveur et le devis reste un brouillon jusqu'à sa transmission.</p></header>
     {error ? <p role="alert" className="mt-6 rounded-lg border border-danger/30 p-4 text-sm text-danger">{error}</p> : null}
     {notice ? <p role="status" className="mt-6 rounded-lg border border-lime/30 p-4 text-sm text-lime">{notice}</p> : null}
+    <section className="mt-8 max-w-3xl"><h2 className="font-display text-xl">Devis récents</h2><div className="mt-3 grid gap-3">{quotes.map((quote) => <article key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/10 p-4"><div><p className="font-mono text-xs text-lime">{quote.reference}</p><p className="mt-1 text-sm font-medium">{quote.title}</p><p className="mt-1 text-xs text-mist">{quote.client_name} · {new Intl.NumberFormat("fr-FR").format(Number(quote.subtotal))} F CFA · {quote.status === "draft" ? "Brouillon" : quote.status === "sent" ? "Transmis" : quote.status === "accepted" ? "Accepté" : quote.status === "rejected" ? "Refusé" : "Expiré"}</p></div>{quote.status === "draft" ? <button type="button" disabled={busy} onClick={() => void transmit(quote.id)} className="h-9 rounded-full border border-lime/40 px-4 text-xs text-lime disabled:opacity-40">Transmettre au client</button> : null}</article>)}</div>{quotes.length === 0 ? <p className="mt-3 text-sm text-mist">Aucun devis pour le moment.</p> : null}</section>
     <form onSubmit={(event) => void submit(event)} className="mt-8 max-w-3xl rounded-xl border border-paper/10 bg-ink-soft p-5 sm:p-7">
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="grid gap-2 text-sm sm:col-span-2">Client<select required value={clientId} onChange={(event) => setClientId(event.target.value)} className="h-11 rounded-lg border border-paper/15 bg-ink px-3"><option value="">Choisir un client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.display_name} — {client.email}{client.linked ? "" : " (compte non associé)"}</option>)}</select></label>
