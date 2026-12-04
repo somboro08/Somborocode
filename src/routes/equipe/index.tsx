@@ -42,6 +42,11 @@ function EquipeIndex() {
       <div className="grid gap-8 lg:grid-cols-[1.4fr_0.8fr]">
         <section>
           <h1 className="font-display text-3xl tracking-[-0.03em]">Demandes reçues</h1>
+          <div className="mt-4">
+            <Link to="/equipe/projets" className="inline-flex h-10 items-center rounded-full border border-lime/40 px-4 text-sm text-lime hover:bg-lime/10">
+              Gérer les clients et projets →
+            </Link>
+          </div>
           <p className="mt-2 max-w-xl text-sm text-mist">
             Cet espace est réservé aux membres explicitement autorisés de l’équipe.
             La connexion seule ne donne pas accès aux demandes commerciales.
