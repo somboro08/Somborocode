@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { getBearerToken } from "@/lib/auth/client";
 import {
   deleteProjectDocument,
   getProjectDocumentDownloadUrl,
@@ -54,7 +55,8 @@ export function ProjectDocuments({ projectId, mode }: Props) {
       const payload = new FormData();
       payload.set("projectId", projectId);
       payload.set("file", file);
-      const response = await fetch("/api/project-documents", { method: "POST", body: payload });
+      const token = getBearerToken();
+      const response = await fetch("/api/project-documents", { method: "POST", body: payload, headers: token ? { Authorization: "Bearer " + token } : undefined });
       const result = await response.json() as { error?: string; filename?: string };
       if (!response.ok) throw new Error(result.error || "Envoi du document impossible.");
       form.reset();
