@@ -126,3 +126,22 @@ export const respondToQuote = createServerFn({ method: "POST" })
     if (!rows[0]) throw new Error("Ce devis n'est plus disponible pour une réponse.");
     return { ok: true as const };
   });
+
+/** Team can review all quotes, including drafts, and explicitly transmit them. */
+export const listTeamQuotes = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const sql = await staffSql(context.userId);
+    return sql<{
+      id: string; reference: string; title: string; client_name: string;
+      subtotal: number; status: "draft" | "sent" | "accepted" | "rejected" | "expired";
+      created_at: string;
+    }>`
+      select q.id, q.reference, q.title, c.display_name as client_name,
+             q.subtotal, q.status, q.created_at
+      from project_quotes q
+      inner join client_accounts c on c.id = q.client_id
+      order by q.created_at desc
+      limit 200
+    `;
+  });
