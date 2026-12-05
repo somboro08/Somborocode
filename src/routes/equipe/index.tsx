@@ -94,7 +94,10 @@ function EquipeIndex() {
               Aucune demande pour le moment.
             </p>
           ) : null}
-          {rows && rows.length > 0 ? (
+          {filteredRows && filteredRows.length === 0 && rows.length > 0 ? (
+            <p className="mt-6 rounded-lg border border-paper/10 p-5 text-sm text-mist">Aucun résultat pour ces filtres.</p>
+          ) : null}
+          {filteredRows && filteredRows.length > 0 ? (
             <ul className="mt-6 divide-y divide-paper/10 rounded-lg border border-paper/10">
               {filteredRows.map((row) => (
                 <li key={row.id}>
