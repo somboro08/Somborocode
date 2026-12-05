@@ -4,7 +4,7 @@ import { z } from "zod";
 
 export type AppNotification = {
   id: string;
-  type: "project_message" | "quote_sent" | "quote_response" | "project_status" | "document_shared";
+  type: "project_message" | "quote_sent" | "quote_response" | "project_status" | "document_shared" | "invoice_issued";
   title: string;
   body: string;
   href: string | null;
