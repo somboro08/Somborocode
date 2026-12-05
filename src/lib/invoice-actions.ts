@@ -218,7 +218,7 @@ export const listTeamInvoices = createServerFn({ method: "GET" })
       left join projects p on p.id = i.project_id
       order by i.created_at desc limit 200
     `;
-    return { invoices: await attachItems(sql, rows), billingProfileConfigured: Boolean(billingProfile()) };
+    return { invoices: await attachItems(sql, rows), billingProfileConfigured: Boolean(billingProfile()), billingProfile: billingProfile() };
   });
 
 export const listMyInvoices = createServerFn({ method: "GET" })
