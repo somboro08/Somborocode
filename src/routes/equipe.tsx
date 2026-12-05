@@ -43,6 +43,7 @@ function EquipeLayout() {
             <nav className="flex items-center gap-4">
               <Link to="/equipe/projets" className="text-sm text-mist hover:text-paper">Projets</Link>
               <Link to="/equipe/devis" className="text-sm text-mist hover:text-paper">Devis</Link>
+              <Link to="/equipe/factures" className="text-sm text-mist hover:text-paper">Factures</Link>
               <Link to="/" className="text-sm text-mist hover:text-paper">Voir le site</Link>
             </nav>
             <NotificationCenter />
