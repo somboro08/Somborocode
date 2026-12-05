@@ -6,6 +6,8 @@ import {
   addInquiryNote,
   deleteInquiry,
   getInquiry,
+  listStaffMembers,
+  updateInquiryFollowUp,
   updateInquiryStatus,
   type InquiryDetail,
 } from "@/lib/inquiry-actions";
@@ -32,6 +34,10 @@ function EquipeDetailPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [staffMembers, setStaffMembers] = useState<Array<{ id: string; name: string; email: string }>>([]);
+  const [assignedTo, setAssignedTo] = useState("");
+  const [followUpDate, setFollowUpDate] = useState("");
+  const [lostReason, setLostReason] = useState("");
 
   async function reload() {
     const data = await getInquiry({ data: { id } });
@@ -40,9 +46,15 @@ function EquipeDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
-    getInquiry({ data: { id } })
-      .then((data) => {
-        if (!cancelled) setInquiry(data);
+    Promise.all([getInquiry({ data: { id } }), listStaffMembers()])
+      .then(([data, members]) => {
+        if (!cancelled) {
+          setInquiry(data);
+          setStaffMembers(members);
+          setAssignedTo(data?.assignedTo ?? "");
+          setFollowUpDate(data?.nextFollowUpAt ?? "");
+          setLostReason(data?.lostReason ?? "");
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Chargement impossible.");
@@ -60,6 +72,27 @@ function EquipeDetailPage() {
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Mise à jour impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSaveFollowUp(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await updateInquiryFollowUp({
+        data: {
+          id,
+          assignedTo: assignedTo || null,
+          nextFollowUpAt: followUpDate || null,
+          lostReason: lostReason.trim() || null,
+        },
+      });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Le suivi n'a pas pu être enregistré.");
     } finally {
       setBusy(false);
     }
@@ -204,6 +237,31 @@ function EquipeDetailPage() {
               </option>
             ))}
           </SelectInput>
+        </div>
+        <div className="rounded-xl border border-paper/10 p-5">
+          <h2 className="font-display text-lg">Qualification commerciale</h2>
+          <form onSubmit={onSaveFollowUp} className="mt-3 grid gap-3">
+            <label className="grid gap-1 text-sm text-mist">
+              Responsable
+              <SelectInput value={assignedTo} disabled={busy} onChange={(event) => setAssignedTo(event.target.value)}>
+                <option value="">Non attribué</option>
+                {staffMembers.map((member) => (
+                  <option key={member.id} value={member.id}>{member.name} — {member.email}</option>
+                ))}
+              </SelectInput>
+            </label>
+            <label className="grid gap-1 text-sm text-mist">
+              Prochaine relance
+              <input type="date" value={followUpDate} disabled={busy} onChange={(event) => setFollowUpDate(event.target.value)} className="h-10 rounded-lg border border-paper/15 bg-ink px-3 text-sm text-paper outline-none focus:border-lime" />
+            </label>
+            {inquiry.status === "lost" ? (
+              <label className="grid gap-1 text-sm text-mist">
+                Motif de perte
+                <TextArea value={lostReason} onChange={(event) => setLostReason(event.target.value)} maxLength={1000} className="min-h-20 bg-ink-soft" />
+              </label>
+            ) : null}
+            <Button type="submit" size="sm" disabled={busy}>Enregistrer le suivi</Button>
+          </form>
         </div>
         <div className="rounded-xl border border-paper/10 p-5">
           <h2 className="font-display text-lg">Notes internes</h2>
