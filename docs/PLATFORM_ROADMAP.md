@@ -66,3 +66,23 @@ La base existante utilise React 19, TanStack Start/Router, TypeScript, Vite, Tai
 Les pages publiques et formulaires de demandes de projet/rendez-vous existent déjà. Les demandes sont persistées dans `inquiries`; les notes internes sont dans `inquiry_notes`. Le parcours client authentifié, la gestion des projets clients et les fonctions de devis/facturation ne sont pas encore implémentés.
 
 **Point de sécurité identifié :** les fonctions internes vérifiaient la connexion mais pas l'appartenance à une liste d'équipe. Cette phase ajoute une allow-list serveur explicite. Les nouveaux membres de l'équipe devront être provisionnés manuellement dans `staff_members` après création de leur compte.
+
+
+## État d'implémentation — 5 décembre 2026
+
+La fondation client, les projets, les tâches, les conversations, les devis, les documents, les notifications in-app et la file d'e-mails sont implémentés dans la branche `feat/client-first-platform-foundation`.
+
+Le CRM prospects comprend maintenant le pipeline de qualification, l'attribution à un membre de l'équipe, les dates de relance, le motif de perte, la recherche et les filtres. La migration correspondante est `0011_inquiry_pipeline.sql`.
+
+Le workflow GitHub Actions valide lint, build de production, TypeScript et tests. Cette validation technique ne remplace pas les essais de bout en bout avec les services externes configurés.
+
+### Prochaines étapes fonctionnelles
+- Finaliser inscription client, invitations et récupération de compte.
+- Compléter les factures, numérotation, mentions, taxes et exports.
+- Choisir et intégrer un prestataire de paiement avec confirmation serveur et webhooks idempotents ; aucun paiement ne doit être marqué payé manuellement sans preuve.
+- Connecter un vrai calendrier pour la disponibilité et la confirmation des rendez-vous.
+- Ajouter journal d'activité, préférences e-mail, relances planifiées et tests E2E.
+- Compléter les mentions légales, coordonnées, politique de confidentialité et configuration de production.
+
+### Dépendances externes
+Les e-mails nécessitent Resend et un domaine expéditeur vérifié. Les documents nécessitent un bucket Supabase Storage privé. L'authentification, la base PostgreSQL, le premier compte staff et les variables Vercel doivent être configurés dans l'environnement cible.
