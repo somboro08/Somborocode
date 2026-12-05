@@ -89,7 +89,7 @@ function TeamInvoicesPage() {
     } finally { setBusy(false); }
   }
   async function cancel(id: string) {
-    if (!window.confirm("Annuler cette facture ? Cette action ne peut pas être utilisée sur une facture payée.")) return;
+    if (!window.confirm("Supprimer ce brouillon de facture ? Une facture déjà émise ne peut pas être annulée depuis cet écran.")) return;
     setBusy(true); setError(null); setNotice(null);
     try {
       await voidInvoice({ data: { invoiceId: id } });
@@ -151,7 +151,7 @@ function TeamInvoicesPage() {
               <div className="flex flex-wrap gap-2">
                 {billingProfile ? <button type="button" onClick={() => { try { printInvoice(invoice, billingProfile); } catch (err) { setError(err instanceof Error ? err.message : "Impression impossible."); } }} className="h-9 rounded-full border border-paper/20 px-4 text-xs text-mist">Imprimer / PDF</button> : null}
                 {invoice.status === "draft" ? <button type="button" disabled={busy || !billingProfileConfigured} onClick={() => void issue(invoice.id)} className="h-9 rounded-full border border-lime/40 px-4 text-xs text-lime disabled:opacity-40">Émettre</button> : null}
-                {invoice.status === "draft" || invoice.status === "issued" ? <button type="button" disabled={busy} onClick={() => void cancel(invoice.id)} className="h-9 rounded-full border border-danger/30 px-4 text-xs text-danger disabled:opacity-40">Annuler</button> : null}
+                {invoice.status === "draft" ? <button type="button" disabled={busy} onClick={() => void cancel(invoice.id)} className="h-9 rounded-full border border-danger/30 px-4 text-xs text-danger disabled:opacity-40">Annuler</button> : null}
               </div>
             </div>
             <ul className="mt-3 grid gap-1 border-t border-paper/10 pt-3">
