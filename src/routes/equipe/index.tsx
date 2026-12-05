@@ -20,6 +20,8 @@ function formatDate(value: string) {
 function EquipeIndex() {
   const [rows, setRows] = useState<InquiryListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -36,6 +38,13 @@ function EquipeIndex() {
       cancelled = true;
     };
   }, []);
+
+  const filteredRows = rows?.filter((row) => {
+    const needle = search.trim().toLocaleLowerCase("fr");
+    const matchesSearch = !needle || [row.name, row.email, row.reference, row.organization ?? ""]
+      .some((value) => value.toLocaleLowerCase("fr").includes(needle));
+    return matchesSearch && (statusFilter === "all" || row.status === statusFilter);
+  });
 
   return (
     <main className="page-wrap-wide py-10">
@@ -59,6 +68,27 @@ function EquipeIndex() {
           {rows === null && !error ? (
             <p className="mt-8 text-mist">Chargement…</p>
           ) : null}
+          {rows && rows.length > 0 ? (
+            <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_13rem]">
+              <label className="grid gap-1 text-xs text-mist">
+                Rechercher une demande
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Nom, e-mail ou référence…"
+                  className="h-11 rounded-lg border border-paper/15 bg-ink px-3 text-sm text-paper outline-none focus:border-lime"
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-mist">
+                Filtrer par statut
+                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-11 rounded-lg border border-paper/15 bg-ink px-3 text-sm text-paper outline-none focus:border-lime">
+                  <option value="all">Tous les statuts</option>
+                  {Object.entries(INQUIRY_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            </div>
+          ) : null}
           {rows && rows.length === 0 ? (
             <p className="mt-8 rounded-lg border border-paper/10 p-6 text-mist">
               Aucune demande pour le moment.
@@ -66,7 +96,7 @@ function EquipeIndex() {
           ) : null}
           {rows && rows.length > 0 ? (
             <ul className="mt-6 divide-y divide-paper/10 rounded-lg border border-paper/10">
-              {rows.map((row) => (
+              {filteredRows.map((row) => (
                 <li key={row.id}>
                   <Link
                     to="/equipe/$id"
