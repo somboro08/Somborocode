@@ -7,6 +7,7 @@ import { BrandMark } from "@/components/brand/logo";
 import { ProjectConversation } from "@/components/project-conversation";
 import { ProjectDocuments } from "@/components/project-documents";
 import { ClientQuotes } from "@/components/client-quotes";
+import { ClientInvoices } from "@/components/client-invoices";
 import { NotificationCenter } from "@/components/notification-center";
 
 export const Route = createFileRoute("/espace-client")({
@@ -99,6 +100,7 @@ function ClientPortal() {
           </section>
         ) : null}
         {session?.user ? <ClientQuotes /> : null}
+        {session?.user ? <ClientInvoices /> : null}
         {projects?.length ? (
           <section className="mt-10 grid gap-5">
             {projects.map((project) => (
