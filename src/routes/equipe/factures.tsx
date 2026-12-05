@@ -44,7 +44,7 @@ function TeamInvoicesPage() {
     setInvoices(data.invoices);
     setBillingProfileConfigured(data.billingProfileConfigured);
     setBillingProfile(data.billingProfile);
-    if (!quoteId && available[0]) setQuoteId(available[0].id);
+    setQuoteId((current) => available.some((quote) => quote.id === current) ? current : available[0]?.id ?? "");
   }
   useEffect(() => {
     let active = true;
@@ -55,7 +55,7 @@ function TeamInvoicesPage() {
         setInvoices(data.invoices);
         setBillingProfileConfigured(data.billingProfileConfigured);
         setBillingProfile(data.billingProfile);
-        if (available[0]) setQuoteId(available[0].id);
+        setQuoteId(available[0]?.id ?? "");
       })
       .catch((err: unknown) => {
         if (active) setError(err instanceof Error ? err.message : "Chargement des factures impossible.");
