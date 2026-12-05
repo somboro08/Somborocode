@@ -123,7 +123,7 @@ export const createInvoiceFromAcceptedQuote = createServerFn({ method: "POST" })
     if (existing[0]) throw new Error("Une facture existe déjà pour ce devis.");
     const quoteItems = await sql<{
       id: string; description: string; quantity: number; unit_price: number; line_total: number;
-    }>>`
+    }>`
       select id, description, quantity, unit_price, line_total
       from project_quote_items where quote_id = ${quote.id} order by position asc
     `;
