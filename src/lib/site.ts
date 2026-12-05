@@ -5,6 +5,7 @@ export const NAV = [
   { to: "/", label: "Accueil" },
   { to: "/services", label: "Services" },
   { to: "/approche", label: "Approche" },
+  { to: "/espace-client", label: "Espace client" },
 ] as const;
 
 export const NEED_TYPES = [

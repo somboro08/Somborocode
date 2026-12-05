@@ -89,12 +89,16 @@ export const appointmentInquirySchema = z.object({
 export type ProjectInquiryInput = z.input<typeof projectInquirySchema>;
 export type AppointmentInquiryInput = z.input<typeof appointmentInquirySchema>;
 
-export const inquiryStatusSchema = z.enum(["new", "in_review", "replied", "closed"]);
+export const inquiryStatusSchema = z.enum(["new", "in_review", "contacted", "proposal_sent", "won", "lost", "replied", "closed"]);
 export type InquiryStatus = z.infer<typeof inquiryStatusSchema>;
 
 export const INQUIRY_STATUS_LABELS: Record<InquiryStatus, string> = {
   new: "Nouvelle",
   in_review: "En examen",
+  contacted: "Contact établi",
+  proposal_sent: "Proposition envoyée",
+  won: "Gagnée",
+  lost: "Perdue",
   replied: "Réponse envoyée",
   closed: "Clôturée",
 };

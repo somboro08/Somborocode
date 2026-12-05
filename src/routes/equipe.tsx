@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { BrandMark } from "@/components/brand/logo";
 import { StaffUser } from "@/components/equipe/staff-user";
+import { NotificationCenter } from "@/components/notification-center";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { PAGE_META } from "@/lib/site";
@@ -39,9 +40,13 @@ function EquipeLayout() {
             <span className="font-display text-sm font-semibold">Espace équipe</span>
           </Link>
           <div className="flex items-center gap-4">
-            <Link to="/" className="text-sm text-mist hover:text-paper">
-              Voir le site
-            </Link>
+            <nav className="flex items-center gap-4">
+              <Link to="/equipe/projets" className="text-sm text-mist hover:text-paper">Projets</Link>
+              <Link to="/equipe/devis" className="text-sm text-mist hover:text-paper">Devis</Link>
+              <Link to="/equipe/factures" className="text-sm text-mist hover:text-paper">Factures</Link>
+              <Link to="/" className="text-sm text-mist hover:text-paper">Voir le site</Link>
+            </nav>
+            <NotificationCenter />
             <StaffUser />
           </div>
         </div>
