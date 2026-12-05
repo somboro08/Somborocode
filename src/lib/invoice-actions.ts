@@ -121,7 +121,7 @@ export const createInvoiceFromAcceptedQuote = createServerFn({ method: "POST" })
     if (!quote || quote.status !== "accepted") throw new Error("Une facture ne peut être créée qu'à partir d'un devis accepté.");
     const existing = await sql<{ id: string }>`select id from project_invoices where source_quote_id = ${quote.id} limit 1`;
     if (existing[0]) throw new Error("Une facture existe déjà pour ce devis.");
-    const quoteItems = await sql<Array<{
+    const quoteItems = await sql<{
       id: string; description: string; quantity: number; unit_price: number; line_total: number;
     }>>`
       select id, description, quantity, unit_price, line_total
