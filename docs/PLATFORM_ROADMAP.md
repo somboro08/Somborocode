@@ -78,7 +78,7 @@ Le workflow GitHub Actions valide lint, build de production, TypeScript et tests
 
 ### Prochaines étapes fonctionnelles
 - Finaliser inscription client, invitations et récupération de compte.
-- Compléter les factures, numérotation, mentions, taxes et exports.
+- Compléter le flux d’avoirs/rectification, les mentions légales et les exports comptables des factures (le cycle brouillon → émission est déjà disponible).
 - Choisir et intégrer un prestataire de paiement avec confirmation serveur et webhooks idempotents ; aucun paiement ne doit être marqué payé manuellement sans preuve.
 - Connecter un vrai calendrier pour la disponibilité et la confirmation des rendez-vous.
 - Ajouter journal d'activité, préférences e-mail, relances planifiées et tests E2E.
@@ -86,3 +86,6 @@ Le workflow GitHub Actions valide lint, build de production, TypeScript et tests
 
 ### Dépendances externes
 Les e-mails nécessitent Resend et un domaine expéditeur vérifié. Les documents nécessitent un bucket Supabase Storage privé. L'authentification, la base PostgreSQL, le premier compte staff et les variables Vercel doivent être configurés dans l'environnement cible.
+
+
+La facturation est maintenant disponible depuis l'espace équipe : conversion d'un devis accepté en brouillon, calcul XOF et taxe paramétrable, émission contrôlée par le profil légal de facturation, visibilité client et notification. Les brouillons seuls peuvent être annulés. Le statut payé reste inaccessible tant qu'un prestataire de paiement et son webhook vérifié ne sont pas intégrés. Voir `docs/billing.md`.
