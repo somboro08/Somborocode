@@ -197,7 +197,7 @@ export const voidInvoice = createServerFn({ method: "POST" })
     const sql = await staffSql(context.userId);
     const rows = await sql<{ id: string }>`
       update project_invoices set status = 'void', updated_at = now()
-      where id = ${data.invoiceId} and status in ('draft', 'issued')
+      where id = ${data.invoiceId} and status = 'draft'
       returning id
     `;
     if (!rows[0]) throw new Error("Cette facture ne peut pas être annulée.");
