@@ -94,7 +94,7 @@ function EquipeIndex() {
               Aucune demande pour le moment.
             </p>
           ) : null}
-          {filteredRows && filteredRows.length === 0 && rows.length > 0 ? (
+          {filteredRows && filteredRows.length === 0 && (rows?.length ?? 0) > 0 ? (
             <p className="mt-6 rounded-lg border border-paper/10 p-5 text-sm text-mist">Aucun résultat pour ces filtres.</p>
           ) : null}
           {filteredRows && filteredRows.length > 0 ? (
