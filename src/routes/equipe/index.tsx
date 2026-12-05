@@ -41,7 +41,7 @@ function EquipeIndex() {
 
   const filteredRows = rows?.filter((row) => {
     const needle = search.trim().toLocaleLowerCase("fr");
-    const matchesSearch = !needle || [row.name, row.email, row.reference, row.organization ?? ""]
+    const matchesSearch = !needle || [row.name, row.email, row.reference]
       .some((value) => value.toLocaleLowerCase("fr").includes(needle));
     return matchesSearch && (statusFilter === "all" || row.status === statusFilter);
   });
