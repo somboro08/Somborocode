@@ -40,7 +40,7 @@ test("all ordered application migrations apply cleanly to PostgreSQL", async () 
     `);
 
     const invoiceRows = await db.query(
-      "select invoice_number, total, status from project_invoices where id = $1",
+      "select invoice_number, total::int as total, status from project_invoices where id = $1",
       ["invoice-1"],
     );
     assert.deepEqual(invoiceRows.rows, [{
