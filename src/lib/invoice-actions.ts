@@ -232,7 +232,7 @@ export const listMyInvoices = createServerFn({ method: "GET" })
              i.payment_reference, i.notes, i.created_at
       from project_invoices i
       inner join client_accounts c on c.id = i.client_id
-      inner join projects p on p.id = i.project_id
+      left join projects p on p.id = i.project_id
       where c.user_id = ${context.userId} and i.status <> 'draft'
       order by i.created_at desc
     `;
