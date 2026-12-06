@@ -1,7 +1,7 @@
 import { env } from "@/lib/env.server";
 
 const MAX_ATTEMPTS = 8;
-const BATCH_SIZE = 20;
+const BATCH_SIZE = 5;
 
 type OutboxEmail = {
   id: string;
@@ -23,9 +23,23 @@ function escapeHtml(value: string) {
   })[character] ?? character);
 }
 
-function emailMarkup(email: OutboxEmail) {
-  const appUrl = env("APP_URL")?.replace(/\/+$/, "");
-  const href = email.href && appUrl ? appUrl + email.href : null;
+function applicationUrl() {
+  const raw = env("APP_URL");
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password || (url.protocol !== "https:" &&
+      !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))) {
+      return null;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function emailMarkup(email: OutboxEmail, appUrl: string) {
+  const href = email.href ? new URL(email.href, appUrl).toString() : null;
   const safeTitle = escapeHtml(email.subject);
   const safeBody = escapeHtml(email.body).replace(/\n/g, "<br>");
   const action = href
@@ -44,8 +58,11 @@ function retryDelayMinutes(attempt: number) {
 async function sendEmail(email: OutboxEmail) {
   const apiKey = env("RESEND_API_KEY");
   const from = env("EMAIL_FROM");
-  if (!apiKey || !from) throw new Error("Configuration e-mail manquante : RESEND_API_KEY et EMAIL_FROM sont requis.");
-  const content = emailMarkup(email);
+  const appUrl = applicationUrl();
+  if (!apiKey || !from || !appUrl) {
+    throw new Error("Configuration e-mail manquante ou invalide : RESEND_API_KEY, EMAIL_FROM et APP_URL sont requis.");
+  }
+  const content = emailMarkup(email, appUrl);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -123,9 +140,7 @@ export async function processPendingNotificationEmails(limit = BATCH_SIZE) {
     where o.id = c.id
     returning o.id, o.recipient_email, o.subject, o.body, o.href, o.attempts
   `;
-  let sent = 0;
-  let failed = 0;
-  for (const email of claimed) {
+  const results = await Promise.all(claimed.map(async (email) => {
     try {
       await sendEmail(email);
       await sql`
@@ -133,12 +148,16 @@ export async function processPendingNotificationEmails(limit = BATCH_SIZE) {
         set status = 'sent', sent_at = now(), locked_until = null, last_error = null
         where id = ${email.id} and status = 'processing'
       `;
-      sent += 1;
+      return "sent" as const;
     } catch (error) {
       await finishFailure(sql, email, error);
-      failed += 1;
       console.error("[notification-email] Delivery failed:", error);
+      return "failed" as const;
     }
-  }
-  return { processed: claimed.length, sent, failed };
+  }));
+  return {
+    processed: claimed.length,
+    sent: results.filter((result) => result === "sent").length,
+    failed: results.filter((result) => result === "failed").length,
+  };
 }
