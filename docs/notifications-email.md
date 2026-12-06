@@ -18,14 +18,14 @@ Ne jamais mettre ces valeurs dans le code client ni les committer.
 - L'application tente l'envoi dès qu'une notification est créée.
 - Les échecs restent dans la file et sont réessayés avec un délai exponentiel (5 min, 10 min, 20 min, etc., plafonné à 6 h).
 - Après 8 échecs, le message passe en état dead et nécessite une intervention.
-- Le worker traite au maximum 20 messages par exécution, avec verrouillage pour éviter deux traitements simultanés.
+- Le worker traite au maximum 5 messages par exécution, en parallèle avec une limite fixe, avec verrouillage pour éviter deux traitements simultanés.
 - La clé d'idempotence envoyée à Resend réduit le risque de doublons si une requête aboutit côté fournisseur mais que la mise à jour locale échoue.
 
 ## Worker planifié
 
 Vercel appelle GET /api/cron/notification-emails avec Authorization: Bearer <CRON_SECRET>. Le planning est déclaré dans vercel.json à 09:00 UTC une fois par jour, valeur compatible avec le plan Hobby. Sur un plan Vercel Pro ou Enterprise, il est possible de passer à */5 * * * * pour accélérer les reprises. Les Cron Jobs Vercel utilisent UTC et le worker doit être déployé en Production pour que Vercel l'appelle automatiquement.
 
-Le worker est également protégé par le secret en dehors de Vercel. Pour vérifier manuellement, appeler l'URL de Production avec le même en-tête Authorization.
+Le worker est également protégé par le secret en dehors de Vercel. APP_URL doit être une URL HTTPS publique (HTTP est accepté uniquement sur localhost en développement) ; les liens d'action sont construits depuis cette origine validée. Pour vérifier manuellement, appeler l'URL de Production avec le même en-tête Authorization.
 
 ## Vérifications à effectuer après configuration
 
