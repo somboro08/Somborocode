@@ -1,4 +1,5 @@
 import { env } from "@/lib/env.server";
+import { applicationUrl, retryDelayMinutes } from "@/lib/notification-email-utils";
 
 const MAX_ATTEMPTS = 8;
 const BATCH_SIZE = 5;
@@ -23,21 +24,6 @@ function escapeHtml(value: string) {
   })[character] ?? character);
 }
 
-function applicationUrl() {
-  const raw = env("APP_URL");
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    if (url.username || url.password || (url.protocol !== "https:" &&
-      !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))) {
-      return null;
-    }
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
-
 function emailMarkup(email: OutboxEmail, appUrl: string) {
   const href = email.href ? new URL(email.href, appUrl).toString() : null;
   const safeTitle = escapeHtml(email.subject);
@@ -51,14 +37,10 @@ function emailMarkup(email: OutboxEmail, appUrl: string) {
   };
 }
 
-function retryDelayMinutes(attempt: number) {
-  return Math.min(360, 5 * 2 ** Math.max(0, attempt - 1));
-}
-
 async function sendEmail(email: OutboxEmail) {
   const apiKey = env("RESEND_API_KEY");
   const from = env("EMAIL_FROM");
-  const appUrl = applicationUrl();
+  const appUrl = applicationUrl(env("APP_URL"));
   if (!apiKey || !from || !appUrl) {
     throw new Error("Configuration e-mail manquante ou invalide : RESEND_API_KEY, EMAIL_FROM et APP_URL sont requis.");
   }
