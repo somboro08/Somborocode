@@ -14,11 +14,11 @@ export const Route = createFileRoute("/api/cron/notification-emails")({
       if (request.headers.get("authorization") !== `Bearer ${secret}`) {
         return json({ error: "Non autorisé." }, 401);
       }
-      if (!env("RESEND_API_KEY") || !env("EMAIL_FROM")) {
-        return json({ error: "RESEND_API_KEY et EMAIL_FROM doivent être configurés." }, 503);
+      if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("APP_URL")) {
+        return json({ error: "RESEND_API_KEY, EMAIL_FROM et APP_URL doivent être configurés." }, 503);
       }
       try {
-        const result = await processPendingNotificationEmails(20);
+        const result = await processPendingNotificationEmails(5);
         return json({ ok: true, ...result });
       } catch (error) {
         console.error("[notification-email-cron] Worker failed:", error);
