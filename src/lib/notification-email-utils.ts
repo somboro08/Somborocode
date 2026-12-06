@@ -6,7 +6,7 @@ export function applicationUrl(raw: string | undefined): string | null {
       url.username ||
       url.password ||
       (url.protocol !== "https:" &&
-        !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))
+        !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
     ) {
       return null;
     }
