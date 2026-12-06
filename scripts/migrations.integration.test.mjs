@@ -37,6 +37,17 @@ test("all ordered application migrations apply cleanly to PostgreSQL", async () 
       values ('invoice-item-1', 'invoice-1', 'Prestation test', 1, 10000, 10000);
       insert into user_notifications (id, recipient_user_id, type, title, body)
       values ('notification-1', 'staff-1', 'invoice_issued', 'Facture disponible', 'Une facture est disponible.');
+
+      insert into "user" ("id", "name", "email", "emailVerified")
+      values ('client-user', 'Client Test', 'client-user@example.test', true);
+      update client_accounts set user_id = 'client-user' where id = 'client-1';
+      insert into project_quotes (id, reference, client_id, title, subtotal, status, created_by)
+      values ('quote-2', 'SC-DEV-TEST-2', 'client-1', 'Prestation sans projet', 5000, 'accepted', 'staff-1');
+      insert into project_invoices
+        (id, invoice_number, source_quote_id, client_id, title, subtotal, tax_rate_bps, tax_amount, total, due_date, created_by, status)
+      values
+        ('invoice-2', 'SC-FAC-TEST-2', 'quote-2', 'client-1', 'Prestation sans projet', 5000, 0, 0, 5000, current_date + 14, 'staff-1', 'issued');
+      update project_invoices set status = 'issued' where id = 'invoice-1';
     `);
 
     const invoiceRows = await db.query(
@@ -46,8 +57,23 @@ test("all ordered application migrations apply cleanly to PostgreSQL", async () 
     assert.deepEqual(invoiceRows.rows, [{
       invoice_number: "SC-FAC-TEST",
       total: 10000,
-      status: "draft",
+      status: "issued",
     }]);
+
+    // Client invoices without a linked project must remain visible in the portal.
+    const visibleInvoices = await db.query(
+      `select i.invoice_number, p.title as project_title
+       from project_invoices i
+       inner join client_accounts c on c.id = i.client_id
+       left join projects p on p.id = i.project_id
+       where c.user_id = $1 and i.status <> 'draft'
+       order by i.invoice_number`,
+      ["client-user"],
+    );
+    assert.deepEqual(visibleInvoices.rows, [
+      { invoice_number: "SC-FAC-TEST", project_title: "Projet test" },
+      { invoice_number: "SC-FAC-TEST-2", project_title: null },
+    ]);
 
     await assert.rejects(
       db.exec(`insert into project_invoices
