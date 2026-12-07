@@ -6,7 +6,7 @@ Ce document sépare les éléments déjà présents dans le dépôt des opérati
 
 - [ ] Vérifier que le projet PostgreSQL de production est sauvegardé et que `DATABASE_URL` pointe vers la bonne base.
 - [ ] Vérifier que le déploiement exécute `npm run build`, qui applique les migrations via `npm run db:migrate`.
-- [ ] Confirmer que les migrations `0001_auth.sql` à `0013_submission_rate_limit_hardening.sql` sont appliquées.
+- [ ] Confirmer que les migrations `0001_auth.sql` à `0014_invoice_seller_snapshot.sql` sont appliquées.
 - [ ] Vérifier que l'authentification de production est activée par l'environnement de déploiement (`VITE_AUTH_ENABLED=true`) et que Better Auth reçoit son URL et son secret propres à l'application.
 - [ ] Vérifier la configuration du client OAuth Grok/Google/X injectée par la plateforme. Ne jamais placer ces secrets dans le code ou dans des variables `VITE_*`.
 - [ ] Créer le premier compte équipe via le flux de connexion réel, récupérer son identifiant Better Auth puis l'ajouter à `staff_members` avec le rôle `owner`.
@@ -36,7 +36,7 @@ Le planning actuel est quotidien à 09:00 UTC pour rester compatible avec Vercel
 
 - [ ] Ajouter `BILLING_LEGAL_NAME`, `BILLING_ADDRESS` et `BILLING_EMAIL`.
 - [ ] Ajouter si nécessaire `BILLING_PHONE` et `BILLING_TAX_ID`.
-- [ ] Faire valider le régime fiscal et les taux applicables avant de créer des factures réelles.
+- [ ] Faire valider le régime fiscal et les taux applicables avant de créer des factures réelles.\n- [ ] Vérifier sur une facture de test que les coordonnées légales de l'émetteur sont figées à l'émission.
 - [ ] Tester le cycle devis accepté → brouillon de facture → émission → consultation et impression côté client.
 - [ ] Ne jamais marquer une facture comme payée manuellement sur la seule base d'une capture ou d'une déclaration client.
 
