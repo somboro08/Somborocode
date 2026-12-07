@@ -38,6 +38,7 @@ type InvoiceRow = {
   notes: string | null;
   created_at: string;
   items: InvoiceItem[];
+  seller: BillingProfile | null;
 };
 type BillingProfile = {
   legalName: string;
@@ -73,7 +74,13 @@ function makeInvoiceNumber() {
   const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return `SC-FAC-${day}-${globalThis.crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 }
-async function attachItems(sql: Awaited<ReturnType<typeof getSql>>, rows: Array<Omit<InvoiceRow, "items">>) {
+async function attachItems(sql: Awaited<ReturnType<typeof getSql>>, rows: Array<Omit<InvoiceRow, "items" | "seller"> & {
+  seller_legal_name: string | null;
+  seller_address: string | null;
+  seller_email: string | null;
+  seller_phone: string | null;
+  seller_tax_id: string | null;
+}>) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
   const items = await sql<InvoiceItem & { invoice_id: string }>`
@@ -81,7 +88,19 @@ async function attachItems(sql: Awaited<ReturnType<typeof getSql>>, rows: Array<
     from project_invoice_items where invoice_id = any(${ids}::text[])
     order by position asc
   `;
-  return rows.map((row) => ({ ...row, items: items.filter((item) => item.invoice_id === row.id) }));
+  return rows.map((row) => ({
+    ...row,
+    seller: row.seller_legal_name && row.seller_address && row.seller_email
+      ? {
+          legalName: row.seller_legal_name,
+          address: row.seller_address,
+          email: row.seller_email,
+          phone: row.seller_phone,
+          taxId: row.seller_tax_id,
+        }
+      : null,
+    items: items.filter((item) => item.invoice_id === row.id),
+  }));
 }
 
 export const listAcceptedQuotesWithoutInvoice = createServerFn({ method: "GET" })
@@ -171,7 +190,12 @@ export const issueInvoice = createServerFn({ method: "POST" })
     }
     const rows = await sql<{ id: string; client_id: string; invoice_number: string; title: string }>`
       update project_invoices
-      set status = 'issued', issue_date = current_date, issued_at = now(), updated_at = now()
+      set status = 'issued', issue_date = current_date, issued_at = now(), updated_at = now(),
+          seller_legal_name = ${billingProfile()!.legalName},
+          seller_address = ${billingProfile()!.address},
+          seller_email = ${billingProfile()!.email},
+          seller_phone = ${billingProfile()!.phone},
+          seller_tax_id = ${billingProfile()!.taxId}
       where id = ${data.invoiceId} and status = 'draft'
         and exists (select 1 from client_accounts c where c.id = project_invoices.client_id and c.user_id is not null)
       returning id, client_id, invoice_number, title
@@ -212,7 +236,8 @@ export const listTeamInvoices = createServerFn({ method: "GET" })
       select i.id, i.invoice_number, i.title, c.display_name as client_name, c.email as client_email,
              p.title as project_title, i.currency, i.subtotal, i.tax_rate_bps, i.tax_amount,
              i.total, i.status, i.issue_date, i.due_date, i.issued_at, i.paid_at,
-             i.payment_reference, i.notes, i.created_at
+             i.payment_reference, i.notes, i.created_at,
+             i.seller_legal_name, i.seller_address, i.seller_email, i.seller_phone, i.seller_tax_id
       from project_invoices i
       inner join client_accounts c on c.id = i.client_id
       left join projects p on p.id = i.project_id
