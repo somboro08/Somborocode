@@ -6,7 +6,7 @@ Ce document sépare les éléments déjà présents dans le dépôt des opérati
 
 - [ ] Vérifier que le projet PostgreSQL de production est sauvegardé et que `DATABASE_URL` pointe vers la bonne base.
 - [ ] Vérifier que le déploiement exécute `npm run build`, qui applique les migrations via `npm run db:migrate`.
-- [ ] Confirmer que les migrations `0001_auth.sql` à `0014_invoice_seller_snapshot.sql` sont appliquées.
+- [ ] Confirmer que les migrations `0001_auth.sql` à `0015_client_invitations.sql` sont appliquées.
 - [ ] Vérifier que l'authentification de production est activée par l'environnement de déploiement (`VITE_AUTH_ENABLED=true`) et que Better Auth reçoit son URL et son secret propres à l'application.
 - [ ] Vérifier la configuration du client OAuth Grok/Google/X injectée par la plateforme. Ne jamais placer ces secrets dans le code ou dans des variables `VITE_*`.
 - [ ] Créer le premier compte équipe via le flux de connexion réel, récupérer son identifiant Better Auth puis l'ajouter à `staff_members` avec le rôle `owner`.
@@ -43,7 +43,7 @@ Le planning actuel est quotidien à 09:00 UTC pour rester compatible avec Vercel
 - [ ] Tester le cycle devis accepté → brouillon de facture → émission → consultation et impression côté client.
 - [ ] Ne jamais marquer une facture comme payée manuellement sur la seule base d'une capture ou d'une déclaration client.
 
-Les paiements en ligne ne sont pas activés. Il faut choisir le prestataire, vérifier ses conditions locales et implémenter son webhook signé avant de considérer un paiement comme confirmé.
+Les invitations client nécessitent les mêmes variables Resend (`RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`) que les notifications e-mail. Chaque lien est à usage unique, expire après 7 jours et n'est accepté que par une session dont l'adresse e-mail est vérifiée et correspond exactement à l'invitation.\n\nLes paiements en ligne ne sont pas activés. Il faut choisir le prestataire, vérifier ses conditions locales et implémenter son webhook signé avant de considérer un paiement comme confirmé.
 
 ## 5. Informations publiques et conformité
 
@@ -75,7 +75,7 @@ Utiliser des comptes et données de test clairement identifiés.
 
 ## 7. Éléments qui restent à développer ou à décider
 
-- Inscription autonome et invitation e-mail des clients, avec vérification d'adresse et récupération de compte.
+- Récupération de compte et parcours d'assistance si le client perd l'accès à son fournisseur d'identité.\n- Historique et renvoi des invitations depuis le CRM (l'envoi et l'acceptation sécurisés sont déjà implémentés).
 - Paiement en ligne et confirmation par webhook du prestataire choisi.
 - Avoirs, rectifications et annulation encadrée des factures émises.
 - Tests navigateur de bout en bout exécutés contre l'environnement de préproduction.
