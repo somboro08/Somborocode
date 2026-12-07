@@ -6,13 +6,13 @@ Ce document sépare les éléments déjà présents dans le dépôt des opérati
 
 - [ ] Vérifier que le projet PostgreSQL de production est sauvegardé et que `DATABASE_URL` pointe vers la bonne base.
 - [ ] Vérifier que le déploiement exécute `npm run build`, qui applique les migrations via `npm run db:migrate`.
-- [ ] Confirmer que les migrations `0001_auth.sql` à `0012_project_invoices.sql` sont appliquées.
+- [ ] Confirmer que les migrations `0001_auth.sql` à `0013_submission_rate_limit_hardening.sql` sont appliquées.
 - [ ] Vérifier que l'authentification de production est activée par l'environnement de déploiement (`VITE_AUTH_ENABLED=true`) et que Better Auth reçoit son URL et son secret propres à l'application.
 - [ ] Vérifier la configuration du client OAuth Grok/Google/X injectée par la plateforme. Ne jamais placer ces secrets dans le code ou dans des variables `VITE_*`.
 - [ ] Créer le premier compte équipe via le flux de connexion réel, récupérer son identifiant Better Auth puis l'ajouter à `staff_members` avec le rôle `owner`.
 - [ ] Tester qu'un compte client connecté ne peut pas accéder aux pages ni aux fonctions de l'équipe.
 
-## 2. Documents clients — Supabase Storage
+Les formulaires publics et le suivi de demande utilisent une limite de débit par adresse réseau, mise à jour atomiquement en base pour éviter les dépassements lors de requêtes concurrentes. Les anciennes empreintes sont purgées après expiration.\n\n## 2. Documents clients — Supabase Storage
 
 - [ ] Créer le bucket `project-documents` dans Supabase Storage.
 - [ ] Le laisser **privé** ; les téléchargements passent par des URL signées temporaires.
