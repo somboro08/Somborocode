@@ -76,6 +76,7 @@ test("the auth schema copy is included in the globbed directory and matches its 
       "0012_project_invoices.sql",
       "0013_submission_rate_limit_hardening.sql",
       "0014_invoice_seller_snapshot.sql",
+      "0015_client_invitations.sql",
     ],
   );
   assert.ok(readdirSync(join(migrationsDir, "auth")).includes(AUTH_MIGRATION));
