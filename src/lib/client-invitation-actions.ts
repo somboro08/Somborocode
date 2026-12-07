@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { applicationUrl } from "@/lib/notification-email-utils";
-import { createInvitationToken, hashInvitationToken, isValidInvitationToken } from "@/lib/client-invitation-utils";
 import { z } from "zod";
 
 const inviteInput = z.object({ clientId: z.string().min(1).max(64) });
@@ -41,6 +40,7 @@ export const inviteClient = createServerFn({ method: "POST" })
       throw new Error("L'envoi d'invitations nécessite RESEND_API_KEY, EMAIL_FROM et APP_URL configurés côté serveur.");
     }
 
+    const { createInvitationToken, hashInvitationToken } = await import("@/lib/client-invitation-utils");
     const token = createInvitationToken();
     const tokenHash = hashInvitationToken(token);
     const invitationId = globalThis.crypto.randomUUID();
@@ -97,6 +97,7 @@ export const acceptClientInvitation = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(acceptInput)
   .handler(async ({ data, context }) => {
+    const { hashInvitationToken, isValidInvitationToken } = await import("@/lib/client-invitation-utils");
     if (!isValidInvitationToken(data.token)) throw new Error("Invitation invalide ou expirée.");
     const sql = await (await import("@/lib/db")).getSql();
     const tokenHash = hashInvitationToken(data.token);
