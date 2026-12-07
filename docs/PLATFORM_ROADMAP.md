@@ -89,3 +89,8 @@ Les e-mails nécessitent Resend et un domaine expéditeur vérifié. Les documen
 
 
 La facturation est maintenant disponible depuis l'espace équipe : conversion d'un devis accepté en brouillon, calcul XOF et taxe paramétrable, émission contrôlée par le profil légal de facturation, visibilité client et notification. Les brouillons seuls peuvent être annulés. Le statut payé reste inaccessible tant qu'un prestataire de paiement et son webhook vérifié ne sont pas intégrés. Voir `docs/billing.md`.
+
+
+## Durcissement de sécurité — 7 décembre 2026
+
+Le limiteur des formulaires publics a été durci : le compteur horaire est maintenant incrémenté par une seule instruction PostgreSQL atomique, ce qui évite les courses entre requêtes simultanées. Les références publiques sont générées avec un générateur cryptographique, et les empreintes de limitation expirées sont nettoyées. La migration `0013_submission_rate_limit_hardening.sql` ajoute l'index nécessaire au nettoyage.
