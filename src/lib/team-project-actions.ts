@@ -52,13 +52,26 @@ export const listClientAccounts = createServerFn({ method: "GET" })
       organization: string | null;
       linked: boolean;
       project_count: number;
+      invitation_status: "pending" | "accepted" | "revoked" | "expired" | null;
+      invitation_created_at: string | null;
+      invitation_expires_at: string | null;
     }>`
       select c.id, c.display_name, c.email, c.organization,
              (c.user_id is not null) as linked,
-             count(p.id)::int as project_count
+             count(p.id)::int as project_count,
+             invitation.status as invitation_status,
+             invitation.created_at as invitation_created_at,
+             invitation.expires_at as invitation_expires_at
       from client_accounts c
       left join projects p on p.client_id = c.id
-      group by c.id
+      left join lateral (
+        select i.status, i.created_at, i.expires_at
+        from client_invitations i
+        where i.client_id = c.id
+        order by i.created_at desc
+        limit 1
+      ) invitation on true
+      group by c.id, invitation.status, invitation.created_at, invitation.expires_at
       order by c.created_at desc
     `;
   });
