@@ -47,6 +47,13 @@ type BillingProfile = {
   phone: string | null;
   taxId: string | null;
 };
+type InvoiceQueryRow = Omit<InvoiceRow, "items" | "seller"> & {
+  seller_legal_name: string | null;
+  seller_address: string | null;
+  seller_email: string | null;
+  seller_phone: string | null;
+  seller_tax_id: string | null;
+};
 
 function billingProfile(): BillingProfile | null {
   const legalName = env("BILLING_LEGAL_NAME");
@@ -74,13 +81,7 @@ function makeInvoiceNumber() {
   const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return `SC-FAC-${day}-${globalThis.crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 }
-async function attachItems(sql: Awaited<ReturnType<typeof getSql>>, rows: Array<Omit<InvoiceRow, "items" | "seller"> & {
-  seller_legal_name: string | null;
-  seller_address: string | null;
-  seller_email: string | null;
-  seller_phone: string | null;
-  seller_tax_id: string | null;
-}>) {
+async function attachItems(sql: Awaited<ReturnType<typeof getSql>>, rows: InvoiceQueryRow[]) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
   const items = await sql<InvoiceItem & { invoice_id: string }>`
@@ -232,7 +233,7 @@ export const listTeamInvoices = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await staffSql(context.userId);
-    const rows = await sql<Omit<InvoiceRow, "items">>`
+    const rows = await sql<InvoiceQueryRow>`
       select i.id, i.invoice_number, i.title, c.display_name as client_name, c.email as client_email,
              p.title as project_title, i.currency, i.subtotal, i.tax_rate_bps, i.tax_amount,
              i.total, i.status, i.issue_date, i.due_date, i.issued_at, i.paid_at,
@@ -250,11 +251,12 @@ export const listMyInvoices = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const sql = await getSql();
-    const rows = await sql<Omit<InvoiceRow, "items">>`
+    const rows = await sql<InvoiceQueryRow>`
       select i.id, i.invoice_number, i.title, c.display_name as client_name, c.email as client_email,
              p.title as project_title, i.currency, i.subtotal, i.tax_rate_bps, i.tax_amount,
              i.total, i.status, i.issue_date, i.due_date, i.issued_at, i.paid_at,
-             i.payment_reference, i.notes, i.created_at
+             i.payment_reference, i.notes, i.created_at,
+             i.seller_legal_name, i.seller_address, i.seller_email, i.seller_phone, i.seller_tax_id
       from project_invoices i
       inner join client_accounts c on c.id = i.client_id
       left join projects p on p.id = i.project_id
