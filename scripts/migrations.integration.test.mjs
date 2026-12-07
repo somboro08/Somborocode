@@ -175,11 +175,11 @@ test("client invitations bind once to a verified matching email and cannot be re
 
     await db.exec(`
       insert into client_accounts (id, display_name, email)
-      values ('expired-client', 'Expired Client', 'invite@example.test');
+      values ('expired-client', 'Expired Client', 'expired@example.test');
       insert into client_invitations
         (id, client_id, invited_email, token_hash, created_by, expires_at)
       values
-        ('invite-3', 'expired-client', 'invite@example.test', '${"c".repeat(64)}', 'invite-user', now() - interval '1 minute');
+        ('invite-3', 'expired-client', 'expired@example.test', '${"c".repeat(64)}', 'invite-user', now() - interval '1 minute');
     `);
     const expired = await db.query(acceptSql, ["c".repeat(64), "invite-user"]);
     assert.deepEqual(expired.rows, []);
