@@ -12,7 +12,9 @@ Ce document sépare les éléments déjà présents dans le dépôt des opérati
 - [ ] Créer le premier compte équipe via le flux de connexion réel, récupérer son identifiant Better Auth puis l'ajouter à `staff_members` avec le rôle `owner`.
 - [ ] Tester qu'un compte client connecté ne peut pas accéder aux pages ni aux fonctions de l'équipe.
 
-Les formulaires publics et le suivi de demande utilisent une limite de débit par adresse réseau, mise à jour atomiquement en base pour éviter les dépassements lors de requêtes concurrentes. Les anciennes empreintes sont purgées après expiration.\n\n## 2. Documents clients — Supabase Storage
+Les formulaires publics et le suivi de demande utilisent une limite de débit par adresse réseau, mise à jour atomiquement en base pour éviter les dépassements lors de requêtes concurrentes. Les anciennes empreintes sont purgées après expiration.
+
+## 2. Documents clients — Supabase Storage
 
 - [ ] Créer le bucket `project-documents` dans Supabase Storage.
 - [ ] Le laisser **privé** ; les téléchargements passent par des URL signées temporaires.
@@ -36,7 +38,8 @@ Le planning actuel est quotidien à 09:00 UTC pour rester compatible avec Vercel
 
 - [ ] Ajouter `BILLING_LEGAL_NAME`, `BILLING_ADDRESS` et `BILLING_EMAIL`.
 - [ ] Ajouter si nécessaire `BILLING_PHONE` et `BILLING_TAX_ID`.
-- [ ] Faire valider le régime fiscal et les taux applicables avant de créer des factures réelles.\n- [ ] Vérifier sur une facture de test que les coordonnées légales de l'émetteur sont figées à l'émission.
+- [ ] Faire valider le régime fiscal et les taux applicables avant de créer des factures réelles.
+- [ ] Vérifier sur une facture de test que les coordonnées légales de l'émetteur sont figées à l'émission.
 - [ ] Tester le cycle devis accepté → brouillon de facture → émission → consultation et impression côté client.
 - [ ] Ne jamais marquer une facture comme payée manuellement sur la seule base d'une capture ou d'une déclaration client.
 
