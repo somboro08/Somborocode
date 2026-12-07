@@ -162,7 +162,7 @@ test("client invitations bind once to a verified matching email and cannot be re
 
     await db.exec(`
       insert into client_accounts (id, display_name, email)
-      values ('wrong-client', 'Wrong Client', 'invite@example.test');
+      values ('wrong-client', 'Wrong Client', 'wrong-client@example.test');
       insert into client_invitations
         (id, client_id, invited_email, token_hash, created_by, expires_at)
       values
