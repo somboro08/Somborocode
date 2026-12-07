@@ -166,7 +166,7 @@ test("client invitations bind once to a verified matching email and cannot be re
       insert into client_invitations
         (id, client_id, invited_email, token_hash, created_by, expires_at)
       values
-        ('invite-2', 'wrong-client', 'invite@example.test', '${"b".repeat(64)}', 'invite-user', now() + interval '7 days');
+        ('invite-2', 'wrong-client', 'wrong-client@example.test', '${"b".repeat(64)}', 'invite-user', now() + interval '7 days');
     `);
     const mismatch = await db.query(acceptSql, ["b".repeat(64), "wrong-user"]);
     assert.deepEqual(mismatch.rows, []);
