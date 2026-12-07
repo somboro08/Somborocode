@@ -99,3 +99,10 @@ Le limiteur des formulaires publics a été durci : le compteur horaire est main
 ## Fiabilité de la facturation — 7 décembre 2026
 
 Les factures émises conservent désormais un instantané des coordonnées légales de l'émetteur. Une modification ultérieure des variables d'environnement de facturation ne change donc pas l'identité affichée sur les factures historiques. La migration correspondante est `0014_invoice_seller_snapshot.sql`.
+
+
+## Invitations clients — 7 décembre 2026
+
+Le parcours d'invitation est implémenté dans la branche de travail. L'équipe peut envoyer une invitation à une fiche client non associée. Le jeton aléatoire n'est stocké qu'en empreinte SHA-256, expire après sept jours et ne peut être accepté qu'une seule fois par un utilisateur Better Auth dont l'adresse e-mail vérifiée correspond à l'adresse invitée. La liaison client/compte est réalisée côté serveur dans une opération atomique. L'envoi passe par Resend et nécessite `RESEND_API_KEY`, `EMAIL_FROM` et `APP_URL`. La migration est `0015_client_invitations.sql`.
+
+La connexion reste fédérée via les fournisseurs déjà configurés ; aucun formulaire d'inscription e-mail/mot de passe n'a été ajouté.
