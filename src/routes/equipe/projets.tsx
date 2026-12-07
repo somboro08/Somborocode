@@ -12,6 +12,7 @@ import {
   updateClientProjectStatus,
   updateProjectTask,
 } from "@/lib/team-project-actions";
+import { inviteClient } from "@/lib/client-invitation-actions";
 
 type TeamProject = {
   id: string;
@@ -91,6 +92,16 @@ function TeamProjectsPage() {
         : "Client enregistré. Il sera associé lorsqu'un compte vérifié avec cette adresse existera.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Enregistrement du client impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function onInviteClient(client: Client) {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const result = await inviteClient({ data: { clientId: client.id } });
+      setNotice(`Invitation envoyée à ${client.email}. Elle expire le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(result.expiresAt))}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Envoi de l'invitation impossible.");
     } finally { setBusy(false); }
   }
 
@@ -291,9 +302,17 @@ function TeamProjectsPage() {
                   <p className="font-medium">{client.display_name}</p>
                   <p className="mt-1 text-sm text-mist">{client.email}{client.organization ? ` · ${client.organization}` : ""}</p>
                 </div>
-                <div className="text-right text-xs text-mist">
-                  <p>{client.project_count} projet(s)</p>
-                  <p className={client.linked ? "text-lime" : "text-amber-300"}>{client.linked ? "Compte associé" : "Compte non associé"}</p>
+                <div className="flex flex-wrap items-center justify-end gap-3 text-right text-xs text-mist">
+                  <div>
+                    <p>{client.project_count} projet(s)</p>
+                    <p className={client.linked ? "text-lime" : "text-amber-300"}>{client.linked ? "Compte associé" : "Compte non associé"}</p>
+                  </div>
+                  {!client.linked ? (
+                    <button type="button" disabled={busy} onClick={() => void onInviteClient(client)}
+                      className="h-9 rounded-full border border-lime/40 px-3 text-xs font-medium text-lime disabled:opacity-40">
+                      Envoyer une invitation
+                    </button>
+                  ) : null}
                 </div>
               </li>
             ))}
