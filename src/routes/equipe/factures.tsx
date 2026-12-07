@@ -149,7 +149,7 @@ function TeamInvoicesPage() {
                 <p className="mt-1 text-xs text-mist">Échéance : {formatDate(invoice.due_date)}{invoice.project_title ? ` · ${invoice.project_title}` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {billingProfile ? <button type="button" onClick={() => { try { printInvoice(invoice, billingProfile); } catch (err) { setError(err instanceof Error ? err.message : "Impression impossible."); } }} className="h-9 rounded-full border border-paper/20 px-4 text-xs text-mist">Imprimer / PDF</button> : null}
+                {billingProfile ? <button type="button" onClick={() => { try { printInvoice(invoice, invoice.seller ?? billingProfile); } catch (err) { setError(err instanceof Error ? err.message : "Impression impossible."); } }} className="h-9 rounded-full border border-paper/20 px-4 text-xs text-mist">Imprimer / PDF</button> : null}
                 {invoice.status === "draft" ? <button type="button" disabled={busy || !billingProfileConfigured} onClick={() => void issue(invoice.id)} className="h-9 rounded-full border border-lime/40 px-4 text-xs text-lime disabled:opacity-40">Émettre</button> : null}
                 {invoice.status === "draft" ? <button type="button" disabled={busy} onClick={() => void cancel(invoice.id)} className="h-9 rounded-full border border-danger/30 px-4 text-xs text-danger disabled:opacity-40">Annuler</button> : null}
               </div>
