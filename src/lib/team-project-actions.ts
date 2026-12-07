@@ -81,12 +81,20 @@ export const saveClientAccount = createServerFn({ method: "POST" })
     const existing = await sql<{ id: string }>`
       select id from client_accounts where lower(email) = ${data.email} limit 1
     `;
+    if (linkedUserId) {
+      const conflict = await sql<{ id: string }>`
+        select id from client_accounts
+        where user_id = ${linkedUserId} and id <> ${existing[0]?.id ?? ""}
+        limit 1
+      `;
+      if (conflict[0]) throw new Error("Ce compte est déjà associé à un autre dossier client.");
+    }
     if (existing[0]) {
       await sql`
         update client_accounts
         set display_name = ${data.displayName},
             organization = ${data.organization ?? null},
-            user_id = coalesce(${linkedUserId}, user_id),
+            user_id = ${linkedUserId},
             updated_at = now()
         where id = ${existing[0].id}
       `;
