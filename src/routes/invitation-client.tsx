@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { BrandMark } from "@/components/brand/logo";
 import { acceptClientInvitation } from "@/lib/client-invitation-actions";
@@ -22,24 +22,23 @@ function ClientInvitationPage() {
   const { data: session, isPending } = authClient.useSession();
   const [status, setStatus] = useState<"idle" | "accepting" | "accepted" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
+  const attemptedToken = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!session?.user?.id || !token || status !== "idle") return;
-    let active = true;
+    if (!session?.user?.id || !token || attemptedToken.current === token) return;
+    attemptedToken.current = token;
     setStatus("accepting");
+    setMessage(null);
     acceptClientInvitation({ data: { token } })
       .then(() => {
-        if (!active) return;
         setStatus("accepted");
         setMessage("Votre accès client est activé. Vous pouvez maintenant consulter vos projets.");
       })
       .catch((error: unknown) => {
-        if (!active) return;
         setStatus("error");
         setMessage(error instanceof Error ? error.message : "Impossible d'activer cette invitation.");
       });
-    return () => { active = false; };
-  }, [session?.user?.id, token, status]);
+  }, [session?.user?.id, token]);
 
   const callbackURL = token
     ? `/invitation-client?token=${encodeURIComponent(token)}`
