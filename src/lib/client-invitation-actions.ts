@@ -136,3 +136,19 @@ export const acceptClientInvitation = createServerFn({ method: "POST" })
     }
     return { ok: true as const, clientId: rows[0].client_id };
   });
+
+
+/** Revoke the current pending invitation for a client. */
+export const revokeClientInvitation = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(inviteInput)
+  .handler(async ({ data, context }) => {
+    const sql = await staffSql(context.userId);
+    const rows = await sql<{ id: string }>`
+      update client_invitations
+      set status = 'revoked', revoked_at = now()
+      where client_id = ${data.clientId} and status = 'pending'
+      returning id
+    `;
+    return { revoked: rows.length > 0 };
+  });
