@@ -33,3 +33,8 @@ Le worker est également protégé par le secret en dehors de Vercel. APP_URL do
 2. Ajouter les quatre variables dans Vercel puis redéployer.
 3. Déclencher une notification réelle et vérifier la réception.
 4. Vérifier dans les logs Vercel les éventuels échecs et dans PostgreSQL les états pending, sent ou dead.
+
+
+## Invitations d'accès client
+
+Le même expéditeur Resend est utilisé pour les invitations. Le lien contient un jeton aléatoire à usage unique, stocké uniquement sous forme de hash SHA-256 et valable sept jours. L'acceptation exige une session authentifiée avec une adresse e-mail vérifiée correspondant à l'adresse invitée. Une nouvelle invitation révoque la précédente encore en attente.
