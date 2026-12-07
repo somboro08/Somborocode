@@ -2,7 +2,6 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { getSql } from "@/lib/db";
 
-const WINDOW_MS = 60 * 60 * 1000;
 const MAX_HITS = 5;
 
 function clientFingerprint() {
