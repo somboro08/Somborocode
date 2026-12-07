@@ -39,7 +39,7 @@ export function ClientInvoices() {
         <article key={invoice.id} className="rounded-xl border border-paper/10 bg-ink-soft p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="font-mono text-xs text-lime">{invoice.invoice_number}</p><h3 className="mt-2 font-display text-xl">{invoice.title}</h3><p className="mt-1 text-xs text-mist">{invoice.project_title ?? "Prestation"} · {statusLabel[invoice.status]}</p></div>
-            {data?.billingProfile ? <button type="button" onClick={() => { try { printInvoice(invoice, data.billingProfile!); } catch (err) { setError(err instanceof Error ? err.message : "Impression impossible."); } }} className="h-9 rounded-full border border-lime/40 px-4 text-xs text-lime">Imprimer / PDF</button> : null}
+            {(invoice.seller ?? data?.billingProfile) ? <button type="button" onClick={() => { try { printInvoice(invoice, invoice.seller ?? data!.billingProfile!); } catch (err) { setError(err instanceof Error ? err.message : "Impression impossible."); } }} className="h-9 rounded-full border border-lime/40 px-4 text-xs text-lime">Imprimer / PDF</button> : null}
           </div>
           <div className="mt-4 grid gap-2 border-y border-paper/10 py-3 text-sm">
             {invoice.items.map((item) => <div key={item.id} className="flex justify-between gap-3"><span className="text-mist">{item.description} × {item.quantity}</span><span className="shrink-0">{money(Number(item.line_total))}</span></div>)}
