@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   appNameFromHost,
-  createHeadInjector,
+  createHeadInjector as createHeadInjectorWithContext,
   grokXCreatorHeadTags,
-  injectGrokPwaHead,
+  injectGrokPwaHead as injectGrokPwaHeadWithContext,
   isDocumentPath,
   isInstallQuery,
   publicAppHost,
@@ -20,6 +20,16 @@ import {
 import { renderInstallPage } from "./grok-pwa-plugin.mjs";
 
 const TEMPLATE_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+// Keep tests independent from this repository's real public/og.jpg and
+// src/lib/og/site.json. Tests that need filesystem assets pass their own cwd.
+const ISOLATED_TEST_CWD = mkdtempSync(join(tmpdir(), "grok-pwa-test-root-"));
+function injectGrokPwaHead(html, ctx = {}) {
+  return injectGrokPwaHeadWithContext(html, { cwd: ISOLATED_TEST_CWD, ...ctx });
+}
+function createHeadInjector(ctx = {}) {
+  return createHeadInjectorWithContext({ cwd: ISOLATED_TEST_CWD, ...ctx });
+}
 
 test("injects before </head>", () => {
   const out = injectGrokPwaHead("<html><head><title>x</title></head><body></body></html>");

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ProjectForm } from "@/components/forms/project-form";
 import { PageHero, SiteShell } from "@/components/layout/site-shell";
 import { PAGE_META } from "@/lib/site";
@@ -46,6 +46,12 @@ function DemarrerPage() {
               Si l’enregistrement échoue, un message d’erreur s’affiche : vous
               pourrez réessayer. Un succès n’apparaît que si la demande a bien
               été sauvegardée.
+            </p>
+            <p className="mt-6 border-t border-ink/10 pt-5 text-sm text-stone">
+              Vous avez déjà envoyé une demande ?{" "}
+              <Link to="/suivi-demande" className="font-medium text-ink underline underline-offset-4">
+                Suivre son avancement
+              </Link>.
             </p>
           </aside>
         </div>

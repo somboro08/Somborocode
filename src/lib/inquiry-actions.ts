@@ -4,6 +4,7 @@ import {
   appointmentInquirySchema,
   inquiryStatusSchema,
   projectInquirySchema,
+  type InquiryStatus,
 } from "@/lib/inquiry-schema";
 import { z } from "zod";
 
@@ -11,12 +12,14 @@ export type InquiryListItem = {
   id: string;
   reference: string;
   kind: "project" | "appointment";
-  status: "new" | "in_review" | "replied" | "closed";
+  status: InquiryStatus;
   name: string;
   email: string;
   needType: string | null;
   appointmentMotif: string | null;
   createdAt: string;
+  assignedTo: string | null;
+  nextFollowUpAt: string | null;
 };
 
 export type InquiryDetail = InquiryListItem & {
@@ -30,6 +33,7 @@ export type InquiryDetail = InquiryListItem & {
   availability: string | null;
   timezone: string | null;
   updatedAt: string;
+  lostReason: string | null;
   notes: Array<{
     id: string;
     authorUserId: string;
@@ -98,7 +102,9 @@ export const submitAppointmentInquiry = createServerFn({ method: "POST" })
 
 export const listInquiries = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     const rows = await sql<{
@@ -111,8 +117,11 @@ export const listInquiries = createServerFn({ method: "GET" })
       need_type: string | null;
       appointment_motif: string | null;
       created_at: string;
+      assigned_to: string | null;
+      next_follow_up_at: string | null;
     }>`
-      select id, reference, kind, status, name, email, need_type, appointment_motif, created_at
+      select id, reference, kind, status, name, email, need_type, appointment_motif, created_at,
+             assigned_to, next_follow_up_at
       from inquiries
       order by created_at desc
     `;
@@ -126,13 +135,17 @@ export const listInquiries = createServerFn({ method: "GET" })
       needType: row.need_type,
       appointmentMotif: row.appointment_motif,
       createdAt: row.created_at,
+      assignedTo: row.assigned_to,
+      nextFollowUpAt: row.next_follow_up_at,
     })) satisfies InquiryListItem[];
   });
 
 export const getInquiry = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.string().min(1).max(64) }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     const rows = await sql<{
@@ -155,6 +168,9 @@ export const getInquiry = createServerFn({ method: "GET" })
       timezone: string | null;
       created_at: string;
       updated_at: string;
+      assigned_to: string | null;
+      next_follow_up_at: string | null;
+      lost_reason: string | null;
     }>`select * from inquiries where id = ${data.id} limit 1`;
     const row = rows[0];
     if (!row) return null;
@@ -189,6 +205,9 @@ export const getInquiry = createServerFn({ method: "GET" })
       timezone: row.timezone,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      assignedTo: row.assigned_to,
+      nextFollowUpAt: row.next_follow_up_at,
+      lostReason: row.lost_reason,
       notes: notes.map((note) => ({
         id: note.id,
         authorUserId: note.author_user_id,
@@ -206,7 +225,9 @@ export const updateInquiryStatus = createServerFn({ method: "POST" })
       status: inquiryStatusSchema,
     }),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     await sql`
@@ -214,6 +235,53 @@ export const updateInquiryStatus = createServerFn({ method: "POST" })
       set status = ${data.status}, updated_at = now()
       where id = ${data.id}
     `;
+    return { ok: true as const };
+  });
+
+export const listStaffMembers = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    return sql<{ id: string; name: string; email: string }>`
+      select u.id, u.name, u.email
+      from staff_members s
+      inner join "user" u on u.id = s.user_id
+      order by u.name asc
+    `;
+  });
+
+export const updateInquiryFollowUp = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({
+    id: z.string().min(1).max(64),
+    assignedTo: z.string().max(64).nullable(),
+    nextFollowUpAt: z.iso.date().nullable(),
+    lostReason: z.string().trim().max(1000).nullable(),
+  }))
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
+    const { getSql } = await import("@/lib/db");
+    const sql = await getSql();
+    if (data.assignedTo) {
+      const member = await sql<{ user_id: string }>`
+        select user_id from staff_members where user_id = ${data.assignedTo} limit 1
+      `;
+      if (!member[0]) throw new Error("Le membre choisi n'appartient pas à l'équipe.");
+    }
+    const updated = await sql<{ id: string }>`
+      update inquiries
+      set assigned_to = ${data.assignedTo},
+          next_follow_up_at = ${data.nextFollowUpAt},
+          lost_reason = ${data.lostReason},
+          updated_at = now()
+      where id = ${data.id}
+      returning id
+    `;
+    if (!updated[0]) throw new Error("Demande introuvable.");
     return { ok: true as const };
   });
 
@@ -226,6 +294,8 @@ export const addInquiryNote = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const guard = await import("@/lib/submit-guard.server");
     const sql = await getSql();
@@ -240,7 +310,9 @@ export const addInquiryNote = createServerFn({ method: "POST" })
 export const deleteInquiry = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.string().min(1).max(64) }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireStaff } = await import("@/lib/auth/require-staff.server");
+    await requireStaff(context.userId);
     const { getSql } = await import("@/lib/db");
     const sql = await getSql();
     await sql`delete from inquiries where id = ${data.id}`;
