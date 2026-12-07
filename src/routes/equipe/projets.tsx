@@ -12,7 +12,7 @@ import {
   updateClientProjectStatus,
   updateProjectTask,
 } from "@/lib/team-project-actions";
-import { inviteClient } from "@/lib/client-invitation-actions";
+import { inviteClient, revokeClientInvitation } from "@/lib/client-invitation-actions";
 
 type TeamProject = {
   id: string;
@@ -31,6 +31,9 @@ type Client = {
   organization: string | null;
   linked: boolean;
   project_count: number;
+  invitation_status: "pending" | "accepted" | "revoked" | "expired" | null;
+  invitation_created_at: string | null;
+  invitation_expires_at: string | null;
 };
 
 export const Route = createFileRoute("/equipe/projets")({
@@ -102,6 +105,17 @@ function TeamProjectsPage() {
       setNotice(`Invitation envoyée à ${client.email}. Elle expire le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(result.expiresAt))}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Envoi de l'invitation impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function onRevokeInvitation(client: Client) {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const result = await revokeClientInvitation({ data: { clientId: client.id } });
+      await reload();
+      setNotice(result.revoked ? `Invitation en attente annulée pour ${client.email}.` : "Aucune invitation en attente à annuler.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Annulation de l'invitation impossible.");
     } finally { setBusy(false); }
   }
 
@@ -306,12 +320,29 @@ function TeamProjectsPage() {
                   <div>
                     <p>{client.project_count} projet(s)</p>
                     <p className={client.linked ? "text-lime" : "text-amber-300"}>{client.linked ? "Compte associé" : "Compte non associé"}</p>
+                    {!client.linked && client.invitation_status ? (
+                      <p className="mt-1 text-[11px] text-mist">
+                        {client.invitation_status === "pending" && client.invitation_expires_at && new Date(client.invitation_expires_at) > new Date()
+                          ? `Invitation en attente · expire le ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(client.invitation_expires_at))}`
+                          : client.invitation_status === "accepted" ? "Invitation acceptée — compte à vérifier"
+                          : client.invitation_status === "pending" || client.invitation_status === "expired" ? "Invitation expirée"
+                          : "Invitation annulée"}
+                      </p>
+                    ) : null}
                   </div>
                   {!client.linked ? (
-                    <button type="button" disabled={busy} onClick={() => void onInviteClient(client)}
-                      className="h-9 rounded-full border border-lime/40 px-3 text-xs font-medium text-lime disabled:opacity-40">
-                      Envoyer une invitation
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy} onClick={() => void onInviteClient(client)}
+                        className="h-9 rounded-full border border-lime/40 px-3 text-xs font-medium text-lime disabled:opacity-40">
+                        {client.invitation_status === "pending" ? "Renvoyer l'invitation" : "Envoyer une invitation"}
+                      </button>
+                      {client.invitation_status === "pending" ? (
+                        <button type="button" disabled={busy} onClick={() => void onRevokeInvitation(client)}
+                          className="h-9 rounded-full border border-paper/15 px-3 text-xs text-mist disabled:opacity-40">
+                          Annuler
+                        </button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               </li>
