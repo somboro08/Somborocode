@@ -47,7 +47,12 @@ test("all ordered application migrations apply cleanly to PostgreSQL", async () 
         (id, invoice_number, source_quote_id, client_id, title, subtotal, tax_rate_bps, tax_amount, total, due_date, created_by, status)
       values
         ('invoice-2', 'SC-FAC-TEST-2', 'quote-2', 'client-1', 'Prestation sans projet', 5000, 0, 0, 5000, current_date + 14, 'staff-1', 'issued');
-      update project_invoices set status = 'issued' where id = 'invoice-1';
+      update project_invoices
+      set status = 'issued',
+          seller_legal_name = 'Somboro Code SARL',
+          seller_address = 'Abomey-Calavi, Bénin',
+          seller_email = 'facturation@example.test'
+      where id = 'invoice-1';
     `);
 
     const invoiceRows = await db.query(
@@ -58,6 +63,16 @@ test("all ordered application migrations apply cleanly to PostgreSQL", async () 
       invoice_number: "SC-FAC-TEST",
       total: 10000,
       status: "issued",
+    }]);
+
+    const issuerSnapshot = await db.query(
+      "select seller_legal_name, seller_address, seller_email from project_invoices where id = $1",
+      ["invoice-1"],
+    );
+    assert.deepEqual(issuerSnapshot.rows, [{
+      seller_legal_name: "Somboro Code SARL",
+      seller_address: "Abomey-Calavi, Bénin",
+      seller_email: "facturation@example.test",
     }]);
 
     // Client invoices without a linked project must remain visible in the portal.
