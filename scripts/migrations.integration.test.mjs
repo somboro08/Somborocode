@@ -100,3 +100,90 @@ test("all ordered application migrations apply cleanly to PostgreSQL", async () 
     await db.close();
   }
 });
+
+
+test("client invitations bind once to a verified matching email and cannot be replayed", async () => {
+  const db = new PGlite();
+  try {
+    for (const name of migrationFiles) {
+      await db.exec(readFileSync(new URL(name, migrationDirectory), "utf8"));
+    }
+    await db.exec(`
+      insert into "user" ("id", "name", "email", "emailVerified")
+      values ('invite-user', 'Invited Client', 'invite@example.test', true);
+      insert into "user" ("id", "name", "email", "emailVerified")
+      values ('wrong-user', 'Wrong Client', 'wrong@example.test', true);
+      insert into client_accounts (id, display_name, email)
+      values ('invite-client', 'Invited Client', 'invite@example.test');
+      insert into client_invitations
+        (id, client_id, invited_email, token_hash, created_by, expires_at)
+      values
+        ('invite-1', 'invite-client', 'invite@example.test', '${"a".repeat(64)}', 'invite-user', now() + interval '7 days');
+    `);
+
+    const acceptSql = `
+      with candidate as (
+        select i.id as invitation_id, i.client_id
+        from client_invitations i
+        inner join client_accounts c on c.id = i.client_id
+        inner join "user" u on u.id = $2
+          and lower(u.email) = lower(i.invited_email)
+          and u."emailVerified" = true
+        where i.token_hash = $1
+          and i.status = 'pending'
+          and i.expires_at > now()
+          and (c.user_id is null or c.user_id = $2)
+        for update of i, c
+      ),
+      linked as (
+        update client_accounts c
+        set user_id = $2, updated_at = now()
+        from candidate x
+        where c.id = x.client_id and (c.user_id is null or c.user_id = $2)
+        returning c.id as client_id, x.invitation_id
+      ),
+      accepted as (
+        update client_invitations i
+        set status = 'accepted', accepted_at = now(), delivery_error = null
+        from linked l
+        where i.id = l.invitation_id and i.status = 'pending'
+        returning l.client_id
+      )
+      select client_id from accepted limit 1
+    `;
+    const first = await db.query(acceptSql, ["a".repeat(64), "invite-user"]);
+    assert.deepEqual(first.rows, [{ client_id: "invite-client" }]);
+
+    const linked = await db.query("select user_id from client_accounts where id = $1", ["invite-client"]);
+    assert.deepEqual(linked.rows, [{ user_id: "invite-user" }]);
+
+    const replay = await db.query(acceptSql, ["a".repeat(64), "invite-user"]);
+    assert.deepEqual(replay.rows, []);
+
+    await db.exec(`
+      insert into client_accounts (id, display_name, email)
+      values ('wrong-client', 'Wrong Client', 'invite@example.test');
+      insert into client_invitations
+        (id, client_id, invited_email, token_hash, created_by, expires_at)
+      values
+        ('invite-2', 'wrong-client', 'invite@example.test', '${"b".repeat(64)}', 'invite-user', now() + interval '7 days');
+    `);
+    const mismatch = await db.query(acceptSql, ["b".repeat(64), "wrong-user"]);
+    assert.deepEqual(mismatch.rows, []);
+    const untouched = await db.query("select user_id from client_accounts where id = $1", ["wrong-client"]);
+    assert.deepEqual(untouched.rows, [{ user_id: null }]);
+
+    await db.exec(`
+      insert into client_accounts (id, display_name, email)
+      values ('expired-client', 'Expired Client', 'invite@example.test');
+      insert into client_invitations
+        (id, client_id, invited_email, token_hash, created_by, expires_at)
+      values
+        ('invite-3', 'expired-client', 'invite@example.test', '${"c".repeat(64)}', 'invite-user', now() - interval '1 minute');
+    `);
+    const expired = await db.query(acceptSql, ["c".repeat(64), "invite-user"]);
+    assert.deepEqual(expired.rows, []);
+  } finally {
+    await db.close();
+  }
+});
