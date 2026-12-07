@@ -94,3 +94,8 @@ La facturation est maintenant disponible depuis l'espace équipe : conversion d'
 ## Durcissement de sécurité — 7 décembre 2026
 
 Le limiteur des formulaires publics a été durci : le compteur horaire est maintenant incrémenté par une seule instruction PostgreSQL atomique, ce qui évite les courses entre requêtes simultanées. Les références publiques sont générées avec un générateur cryptographique, et les empreintes de limitation expirées sont nettoyées. La migration `0013_submission_rate_limit_hardening.sql` ajoute l'index nécessaire au nettoyage.
+
+
+## Fiabilité de la facturation — 7 décembre 2026
+
+Les factures émises conservent désormais un instantané des coordonnées légales de l'émetteur. Une modification ultérieure des variables d'environnement de facturation ne change donc pas l'identité affichée sur les factures historiques. La migration correspondante est `0014_invoice_seller_snapshot.sql`.
